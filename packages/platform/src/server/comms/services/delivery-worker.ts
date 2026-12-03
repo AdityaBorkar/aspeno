@@ -20,9 +20,9 @@ import type { KvStoreUnit } from "#/server/kv-store";
 import type { LogUnit } from "#/server/log";
 import type { PubSubUnit } from "#/server/pubsub";
 
-export const MESSAGE_SWEEPER_CRON = "* * * * *";
+const MESSAGE_SWEEPER_CRON = "* * * * *";
 
-export const MAX_DELIVERY_ATTEMPTS = 5;
+const MAX_DELIVERY_ATTEMPTS = 5;
 
 const SWEEP_CONCURRENCY = 10;
 
@@ -69,7 +69,7 @@ export async function registerMessageSweepHandler(
 	});
 }
 
-export async function sweepQueuedMessages(deps: DeliveryWorkerDeps): Promise<number> {
+async function sweepQueuedMessages(deps: DeliveryWorkerDeps): Promise<number> {
 	return sweepTenants(deps);
 }
 

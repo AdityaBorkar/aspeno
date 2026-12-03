@@ -1,5 +1,4 @@
-export { createWorkflow, ForbiddenError, Workflow, WorkflowEngine, WorkflowStep } from "./engine";
-export { workflowRuns } from "#/server/db/schema";
+export { createWorkflow, ForbiddenError, Workflow, WorkflowStep } from "./engine";
 export type {
 	InferSchemaOutput,
 	NotifyAction,

@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { commsChannel } from "#/server/comms/db-schemas";
@@ -7,6 +6,7 @@ import { DeactivateChannelSchema } from "#/server/comms/schemas/channel";
 import { AUDIT_ACTION, AUDIT_ENTITY_TYPE } from "#/server/comms/utils/constants";
 import { auditAndPublish } from "#/server/comms/workflow-steps/audit";
 import { fetchChannelStep } from "#/server/comms/workflow-steps/fetch-channel";
+import { updateReturningOrThrow } from "#/server/comms/workflow-steps/update-by-id";
 import { Workflow } from "#/server/workflows";
 
 const DeactivateInputSchema = z.object({ input: DeactivateChannelSchema });
@@ -17,14 +17,13 @@ export const deactivateChannel = Workflow.name("comms.channel.deactivate")
 		if (current.status === "inactive") {
 			return current;
 		}
-		const [updated] = await ctx.dbUnit.db
-			.update(commsChannel)
-			.set({ is_default: false, status: "inactive", updated_at: new Date() })
-			.where(eq(commsChannel.id, input.id))
-			.returning();
-		if (!updated) {
-			throw new Error(`Channel with id "${input.id}" not found.`);
-		}
+		const updated = await updateReturningOrThrow(
+			ctx,
+			commsChannel,
+			input.id,
+			{ is_default: false, status: "inactive", updated_at: new Date() },
+			"Channel",
+		);
 		await auditAndPublish(ctx, {
 			action: AUDIT_ACTION.DEACTIVATED,
 			crudAction: "update",

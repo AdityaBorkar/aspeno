@@ -59,6 +59,28 @@ export interface ContextOverrides {
 }
 
 /**
+ * Required units resolved by `getContext()`. Single list so adding a unit
+ * touches one place instead of the resolve/check/return sites below.
+ */
+const REQUIRED_UNIT_KEYS = [
+	"audit",
+	"auth",
+	"comms",
+	"db",
+	"dbUnit",
+	"kvStore",
+	"log",
+	"pubsub",
+	"storage",
+] as const;
+
+type RequiredUnitKey = (typeof REQUIRED_UNIT_KEYS)[number];
+
+function callerSite(): string {
+	return new Error("capture context caller").stack?.split("\n")[1]?.trim() ?? "unknown caller";
+}
+
+/**
  * Returns the active execution context, optionally merged over `overrides`.
  *
  * Without overrides it returns the ambient store, throwing a self-describing
@@ -70,42 +92,29 @@ export function getContext(overrides?: ContextOverrides): Context {
 	const ctx = context.getStore();
 	if (!overrides) {
 		if (!ctx) {
-			const caller =
-				new Error("capture context caller").stack?.split("\n")[1]?.trim() ?? "unknown caller";
 			throw new Error(
-				`Context was not initialized; ${caller} ran outside an execution scope. ` +
+				`Context was not initialized; ${callerSite()} ran outside an execution scope. ` +
 					`Ensure the call happens inside Platform.run().`,
 			);
 		}
 		return ctx;
 	}
-	const audit = overrides.audit ?? ctx?.audit;
-	const auth = overrides.auth ?? ctx?.auth;
-	// SAFETY: overrides.db and Context.db share the same built-in Postgres drizzle instance type.
-	const db = overrides.db ?? ctx?.db;
-	const dbUnit = overrides.dbUnit ?? ctx?.dbUnit;
-	const kvStore = overrides.kvStore ?? ctx?.kvStore;
-	const comms = overrides.comms ?? ctx?.comms;
-	const log = overrides.log ?? ctx?.log;
-	const pubsub = overrides.pubsub ?? ctx?.pubsub;
-	const storage = overrides.storage ?? ctx?.storage;
-	if (!audit || !auth || !comms || !db || !dbUnit || !kvStore || !log || !pubsub || !storage) {
+	// SAFETY: overrides and Context share the same unit instance types, so the
+	// unknown-typed merge below is cast back to the matching unit types only.
+	const resolved = {} as Record<RequiredUnitKey, unknown>;
+	for (const key of REQUIRED_UNIT_KEYS) {
+		resolved[key] = overrides[key] ?? ctx?.[key];
+	}
+	const missing = REQUIRED_UNIT_KEYS.filter((key) => !resolved[key]);
+	if (missing.length > 0) {
 		throw new Error(
 			"Incomplete execution context; provide audit, auth, comms, db, dbUnit, kvStore, log, pubsub, and storage in overrides or call inside Platform.run().",
 		);
 	}
 	return {
 		actorId: overrides.actorId ?? ctx?.actorId,
-		audit,
-		auth,
-		comms,
-		db,
-		dbUnit,
-		kvStore,
-		log,
-		pubsub,
+		...(resolved as unknown as Pick<Context, RequiredUnitKey>),
 		requestId: overrides.requestId ?? ctx?.requestId,
-		storage,
 		tenantId: overrides.tenantId ?? ctx?.tenantId,
 		traceId: overrides.traceId ?? ctx?.traceId,
 	};

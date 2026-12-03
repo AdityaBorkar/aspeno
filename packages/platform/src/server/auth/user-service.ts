@@ -65,10 +65,7 @@ export async function createUser(
 	return $user;
 }
 
-export async function getUserById(
-	{ id }: { id: string },
-	{ db }: AuthServiceDeps,
-): Promise<User | null> {
+async function getUserById({ id }: { id: string }, { db }: AuthServiceDeps): Promise<User | null> {
 	const [row] = await db.select().from(users).where(eq(users.id, id)).limit(1);
 	if (!row) {
 		return null;
@@ -76,7 +73,7 @@ export async function getUserById(
 	return toUserFromRow(row);
 }
 
-export async function getUserByEmail(
+async function getUserByEmail(
 	input: { email: string },
 	{ db }: AuthServiceDeps,
 ): Promise<User | null> {

@@ -1,3 +1,4 @@
+import type { StorageUnit } from "@aspeno/platform/server";
 import { organizations } from "@aspeno/platform/server/db-schemas";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -26,6 +27,73 @@ export interface StorageBucketRow {
  */
 function bucketRank(kind: StorageBucketRow["kind"]): number {
 	return kind === "control-plane" ? 0 : kind === "tenant" ? 1 : 2;
+}
+
+interface BucketOwner {
+	name: string;
+	slug: string;
+	tenantId: string;
+}
+
+type ProbeStorage = Pick<StorageUnit, "bucketExists" | "getBucketUsage">;
+
+function resolveBucketKind(
+	bucket: string,
+	controlBucket: string,
+	owner: BucketOwner,
+): StorageBucketRow["kind"] {
+	if (bucket === controlBucket) {
+		return "control-plane";
+	}
+	if (owner.tenantId) {
+		return "tenant";
+	}
+	return "other";
+}
+
+function ownerColumns(
+	owner: BucketOwner,
+): Pick<StorageBucketRow, "tenantId" | "tenantName" | "tenantSlug"> {
+	return {
+		tenantId: owner.tenantId || null,
+		tenantName: owner.name || null,
+		tenantSlug: owner.slug || null,
+	};
+}
+
+async function probeBucket(
+	storage: ProbeStorage,
+	controlBucket: string,
+	bucket: string,
+	owner: BucketOwner,
+): Promise<StorageBucketRow> {
+	const kind = resolveBucketKind(bucket, controlBucket, owner);
+	const ownership = ownerColumns(owner);
+	try {
+		const exists = await storage.bucketExists(bucket);
+		if (!exists) {
+			return { bucket, exists: false, kind, objectCount: null, ...ownership, totalBytes: null };
+		}
+		const usage = await storage.getBucketUsage(bucket);
+		return {
+			bucket,
+			exists: true,
+			kind,
+			objectCount: usage.objectCount,
+			...ownership,
+			totalBytes: usage.totalBytes,
+		};
+	} catch (error) {
+		return {
+			bucket,
+			error: error instanceof Error ? error.message : String(error),
+			exists: false,
+			kind,
+			objectCount: null,
+			...ownership,
+			totalBytes: null,
+		};
+	}
 }
 export const listStorageBuckets = Workflow.name("storage.list")
 	.input(
@@ -86,52 +154,7 @@ export const listStorageBuckets = Workflow.name("storage.list")
 		const rows = await ctx.step.run("probe-buckets", async () => {
 			const entries = [...known.entries()];
 			const probed = await Promise.all(
-				entries.map(async ([bucket, owner]): Promise<StorageBucketRow> => {
-					const kind =
-						bucket === controlBucket
-							? ("control-plane" as const)
-							: owner.tenantId
-								? ("tenant" as const)
-								: ("other" as const);
-					try {
-						const exists = await storage.bucketExists(bucket);
-						if (!exists) {
-							return {
-								bucket,
-								exists: false,
-								kind,
-								objectCount: null,
-								tenantId: owner.tenantId || null,
-								tenantName: owner.name || null,
-								tenantSlug: owner.slug || null,
-								totalBytes: null,
-							};
-						}
-						const usage = await storage.getBucketUsage(bucket);
-						return {
-							bucket,
-							exists: true,
-							kind,
-							objectCount: usage.objectCount,
-							tenantId: owner.tenantId || null,
-							tenantName: owner.name || null,
-							tenantSlug: owner.slug || null,
-							totalBytes: usage.totalBytes,
-						};
-					} catch (error) {
-						return {
-							bucket,
-							error: error instanceof Error ? error.message : String(error),
-							exists: false,
-							kind,
-							objectCount: null,
-							tenantId: owner.tenantId || null,
-							tenantName: owner.name || null,
-							tenantSlug: owner.slug || null,
-							totalBytes: null,
-						};
-					}
-				}),
+				entries.map(([bucket, owner]) => probeBucket(storage, controlBucket, bucket, owner)),
 			);
 			probed.sort(
 				(a, b) => bucketRank(a.kind) - bucketRank(b.kind) || a.bucket.localeCompare(b.bucket),

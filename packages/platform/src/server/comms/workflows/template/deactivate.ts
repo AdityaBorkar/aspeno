@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { commsTemplate } from "#/server/comms/db-schemas";
@@ -7,6 +6,7 @@ import { IdSchema } from "#/server/comms/schemas/utils";
 import { AUDIT_ACTION, AUDIT_ENTITY_TYPE } from "#/server/comms/utils/constants";
 import { auditAndPublish } from "#/server/comms/workflow-steps/audit";
 import { fetchTemplateStep } from "#/server/comms/workflow-steps/fetch-template";
+import { updateReturningOrThrow } from "#/server/comms/workflow-steps/update-by-id";
 import { Workflow } from "#/server/workflows";
 
 const DeactivateInputSchema = z.object({ input: z.object({ id: IdSchema }) });
@@ -17,14 +17,13 @@ export const deactivateTemplate = Workflow.name("comms.template.deactivate")
 		if (!current.is_active) {
 			return current;
 		}
-		const [updated] = await ctx.dbUnit.db
-			.update(commsTemplate)
-			.set({ is_active: false, updated_at: new Date() })
-			.where(eq(commsTemplate.id, input.id))
-			.returning();
-		if (!updated) {
-			throw new Error(`Template with id "${input.id}" not found.`);
-		}
+		const updated = await updateReturningOrThrow(
+			ctx,
+			commsTemplate,
+			input.id,
+			{ is_active: false, updated_at: new Date() },
+			"Template",
+		);
 		await auditAndPublish(ctx, {
 			action: AUDIT_ACTION.DEACTIVATED,
 			crudAction: "update",

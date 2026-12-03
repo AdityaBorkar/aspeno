@@ -5,21 +5,7 @@ import { createWhatsAppAdapter } from "#/server/comms/services/adapters/whatsapp
 import type { ChannelType } from "#/server/comms/utils/constants";
 import { CHANNEL_TYPE } from "#/server/comms/utils/constants";
 
-export { createEmailAdapter } from "#/server/comms/services/adapters/email";
-export { createSmsAdapter } from "#/server/comms/services/adapters/sms";
-export { createWhatsAppAdapter } from "#/server/comms/services/adapters/whatsapp";
-export {
-	inferEmailKind,
-	providerKindForChannel,
-	requireCredential,
-	stripHtml,
-} from "#/server/comms/services/adapters/shared";
-export type {
-	DeliveryAdapter,
-	DeliveryMessage,
-	SendInput,
-	TestInput,
-} from "#/server/comms/services/adapters/shared";
+export type { DeliveryAdapter } from "#/server/comms/services/adapters/shared";
 
 /**
  * Single capability table for channel-type routing. Adding a type means

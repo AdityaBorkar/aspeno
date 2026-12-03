@@ -30,8 +30,6 @@ export const updateOrganization = Workflow.name("organization.update")
 				await requireContractor(ctx, contractorId);
 			});
 		}
-		// `name`/`slug`/`logo` are owned by the better-auth organization row;
-		// everything else lives on the companion.
 		const { branding, logo, name, plan, contractorId, slug, status, suspendedReason } = data;
 		const organizationData = stripUndefined({ logo, name, slug });
 		const companionData = stripUndefined({
@@ -58,7 +56,6 @@ export const updateOrganization = Workflow.name("organization.update")
 					.set(organizationData)
 					.where(eq(organizations.id, id));
 			}
-			// `updated_at` auto-bumps via $onUpdate; skip when there is nothing else to set.
 			if (Object.keys(companionPatch).length > 0) {
 				const [companion] = await ctx.dbUnit.db
 					.update(organizationCompanion)

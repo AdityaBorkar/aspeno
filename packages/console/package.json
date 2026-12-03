@@ -4,7 +4,6 @@
   "files": [
     "./docs",
     "package.json",
-    "README.md",
     "./src"
   ],
   "type": "module",
@@ -16,7 +15,6 @@
   },
   "scripts": {
     "build": "bun run ../../scripts/build.ts",
-    "build:dev": "bun run ../../scripts/build.ts --dev",
     "publish": "bun run build && bun publish"
   },
   "dependencies": {
@@ -36,8 +34,7 @@
     },
     "files": [
       "./docs",
-      "package.json",
-      "README.md"
+      "package.json"
     ]
   }
 }

@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { commsTemplate } from "#/server/comms/db-schemas";
@@ -8,6 +7,7 @@ import { AUDIT_ACTION, AUDIT_ENTITY_TYPE } from "#/server/comms/utils/constants"
 import { metadataEqual } from "#/server/comms/utils/metadata";
 import { auditAndPublish } from "#/server/comms/workflow-steps/audit";
 import { fetchTemplateStep } from "#/server/comms/workflow-steps/fetch-template";
+import { updateReturningOrThrow } from "#/server/comms/workflow-steps/update-by-id";
 import type { JsonValue } from "#/server/types";
 import { Workflow } from "#/server/workflows";
 
@@ -48,14 +48,13 @@ export const updateTemplate = Workflow.name("comms.template.update")
 		if (Object.keys(set).length === 0) {
 			return current;
 		}
-		const [updated] = await ctx.dbUnit.db
-			.update(commsTemplate)
-			.set({ ...set, updated_at: new Date() })
-			.where(eq(commsTemplate.id, input.id))
-			.returning();
-		if (!updated) {
-			throw new Error(`Template with id "${input.id}" not found.`);
-		}
+		const updated = await updateReturningOrThrow(
+			ctx,
+			commsTemplate,
+			input.id,
+			{ ...set, updated_at: new Date() },
+			"Template",
+		);
 		await auditAndPublish(ctx, {
 			action: AUDIT_ACTION.UPDATED,
 			crudAction: "update",

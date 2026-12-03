@@ -117,7 +117,6 @@ export class S3Adapter {
 		if (body instanceof ReadableStream) {
 			const chunks: Uint8Array[] = [];
 			const reader = body.getReader();
-			// oxlint-disable eslint/no-await-in-loop
 			for (;;) {
 				const { done, value } = await reader.read();
 				if (done) {
@@ -125,7 +124,6 @@ export class S3Adapter {
 				}
 				chunks.push(value);
 			}
-			// oxlint-enable eslint/no-await-in-loop
 			return Buffer.concat(chunks);
 		}
 		// AWS SDK v3 returns a Node `Readable` outside web runtimes (and custom

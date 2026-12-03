@@ -79,10 +79,6 @@ export class LogUnit {
 		return this.buffer;
 	}
 
-	private requireQueryService() {
-		return this.queryService;
-	}
-
 	private enqueue(input: CreateEntryInput): void {
 		const { level, message, metadata, error } = input;
 		if (!this.shouldLog(level)) {
@@ -161,11 +157,11 @@ export class LogUnit {
 		endTime?: Date;
 	}): Promise<LogStats> {
 		const tenantId = context.getStore()?.tenantId;
-		return this.requireQueryService().getStats({ ...filter, tenantId });
+		return this.queryService.getStats({ ...filter, tenantId });
 	}
 
 	async query(filter: LogQuery): Promise<LogEntry[]> {
 		const tenantId = context.getStore()?.tenantId;
-		return this.requireQueryService().query({ ...filter, tenantId });
+		return this.queryService.query({ ...filter, tenantId });
 	}
 }

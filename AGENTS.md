@@ -5,7 +5,7 @@ Bun-only monorepo (`bun install`, `bun run`, `bunx`). `bunfig.toml` sets `instal
 ## Commands
 
 - Full check: `bun run verify` (parallel: `check:format` + `check:lint` + `check:types` + `build:dev`, see `scripts/verify.ts`).
-- Root-only checks: `bun run check:format` (`bun fmt`), `bun run check:lint` (`oxlint --fix`), `bun run check:types` (`tsrs -b`), `bun run build` (platform first, then the rest). Packages define only `build` / `build:dev` (plus `gen:auth-schema` in platform) — run checks from the root.
+- Root-only checks: `bun run check:format` (`bun fmt`), `bun run check:lint` (`oxlint --fix`), `bun run check:types` (`tsrs -b`), `bun run build` (platform first, then the rest). Packages define only `build` (plus `gen:auth-schema` in platform) — run checks from the root.
 - No test files exist in-repo yet; when present use `bun test`.
 - Commits must pass `bun scripts/commitlint.ts --edit <file>` (lefthook `commit-msg`): type in `chore docs feat fix refactor release revert test`, header ≤100 chars, lower-case subject, no trailing `.`. Scopes (`feat(x): …`) and `!` breaking markers are allowed.
 

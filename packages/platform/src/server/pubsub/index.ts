@@ -1,2 +1,2 @@
 export { PubSubUnit } from "./unit";
-export type { PubSubConfig, ScheduleOptions } from "./types";
+export type { PubSubConfig } from "./types";

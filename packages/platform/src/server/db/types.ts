@@ -80,7 +80,7 @@ export interface TenantConnectionOverrides {
  * `provisionTenant`, and `getTenantDb` agree. `list()` is empty until a real
  * resolver is configured.
  */
-export function defaultTenantResolver(prefix: string): TenantResolver {
+function defaultTenantResolver(prefix: string): TenantResolver {
 	return {
 		// SAFETY: empty list is the complete tenant set until a real resolver is configured.
 		list: async () => [] as string[],
@@ -124,6 +124,17 @@ export function toDatabaseConfig(isolated: TenantDatabaseConfig): DatabaseConfig
 }
 
 /**
+ * First defined value wins. Collapses the `overrides ?? defaults ?? base`
+ * fallback chain to a single call site per field so callers stay flat.
+ */
+function pickDefined<T>(primary: T | undefined, secondary: T | undefined, fallback: T): T {
+	if (primary !== undefined) {
+		return primary;
+	}
+	return secondary !== undefined ? secondary : fallback;
+}
+
+/**
  * Resolve the full connection for a tenant database. Single source for the
  * `tenantDbDefaults ?? control-plane ?? overrides` fallback chain used by
  * `getTenantDb`, `provisionTenant`, and the CLI.
@@ -133,12 +144,14 @@ export function resolveTenantConnection(
 	database: string,
 	overrides?: TenantConnectionOverrides,
 ): TenantDbConfig {
+	const o: TenantConnectionOverrides = overrides ?? {};
+	const defaults: TenantDbDefaults = config.tenantDbDefaults ?? {};
 	return {
-		database: overrides?.databaseName ?? database,
-		host: overrides?.host ?? config.tenantDbDefaults?.host ?? config.host,
-		password: overrides?.password ?? config.tenantDbDefaults?.password ?? config.password,
-		port: overrides?.port ?? config.tenantDbDefaults?.port ?? config.port,
-		ssl: overrides?.ssl ?? config.tenantDbDefaults?.ssl ?? config.ssl ?? false,
-		user: overrides?.user ?? config.tenantDbDefaults?.user ?? config.user,
+		database: pickDefined(o.databaseName, undefined, database),
+		host: pickDefined(o.host, defaults.host, config.host),
+		password: pickDefined(o.password, defaults.password, config.password),
+		port: pickDefined(o.port, defaults.port, config.port),
+		ssl: pickDefined(o.ssl, defaults.ssl, config.ssl === true),
+		user: pickDefined(o.user, defaults.user, config.user),
 	};
 }

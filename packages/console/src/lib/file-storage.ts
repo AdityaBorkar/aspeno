@@ -27,7 +27,7 @@ interface ComputeFileKeyInput {
 	prefix: string;
 }
 
-export function sanitizeFileName(fileName: string, fallback = "file"): string {
+function sanitizeFileName(fileName: string, fallback = "file"): string {
 	const withoutPaths = fileName
 		.replaceAll(FILE_NAME_SEPARATOR_PATTERN, "_")
 		.replaceAll("\0", "")
@@ -43,7 +43,7 @@ export function computeFileKey(input: ComputeFileKeyInput): string {
 	return `${prefix}${input.ownerType}/${input.ownerId}/${safeName}`;
 }
 
-export function assertContentType(
+function assertContentType(
 	contentType: string,
 	allowedContentTypes: readonly string[],
 	label = "file",
@@ -53,7 +53,7 @@ export function assertContentType(
 	}
 }
 
-export function assertBodySize(body: FileUploadBody, maxSize: number, label = "File"): void {
+function assertBodySize(body: FileUploadBody, maxSize: number, label = "File"): void {
 	if (body instanceof ReadableStream) {
 		return;
 	}
@@ -133,8 +133,4 @@ export async function getFileUploadUrl(
 
 export async function removeFileObject(storage: StorageUnit, key: string): Promise<void> {
 	await storage.remove(key);
-}
-
-export async function fileObjectExists(storage: StorageUnit, key: string): Promise<boolean> {
-	return storage.exists(key);
 }

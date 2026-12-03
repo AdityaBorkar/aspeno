@@ -16,7 +16,6 @@ import { registerEventBridgeSubscriptions, unregisterEventBridge } from "./servi
 import { registerHealthcareBridge, unregisterHealthcareBridge } from "./services/healthcare-bridge";
 import type { CommsPushConfig } from "./services/push";
 import {
-	defineCommsTemplates,
 	getRegisteredTemplates,
 	registerTemplates as registerSeedTemplates,
 	syncTemplates as syncSeedTemplates,
@@ -210,5 +209,4 @@ export class CommsUnit implements Unit {
 	}
 }
 
-export { defineCommsTemplates };
 export type { CommsTemplateDefinition, CommsTemplateSyncResult };

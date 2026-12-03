@@ -6,7 +6,7 @@ import { z } from "zod";
 import { IdSchema } from "#/server/comms/schemas/utils";
 import { WorkflowStep } from "#/server/workflows";
 
-export const IdInputSchema = z.object({ id: IdSchema });
+const IdInputSchema = z.object({ id: IdSchema });
 /**
  * One factory for every `fetch-*` step. The five fetch files remain as thin
  * call sites so existing imports keep working, but the query + not-found

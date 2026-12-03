@@ -8,7 +8,7 @@ import {
 } from "#/lib/constants";
 import { IdSchema } from "#/schemas/primitives";
 
-export { FILE_NAME_PATTERN, LOGO_ALLOWED_CONTENT_TYPES, LOGO_KEY_PREFIX, MAX_LOGO_SIZE };
+export { LOGO_ALLOWED_CONTENT_TYPES, LOGO_KEY_PREFIX, MAX_LOGO_SIZE };
 export type { LogoContentType } from "#/lib/constants";
 
 export const LogoContentTypeSchema = z.enum([...LOGO_ALLOWED_CONTENT_TYPES]);

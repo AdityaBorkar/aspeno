@@ -31,7 +31,7 @@ export type {
 	PlatformUnits,
 	UnitAccessors,
 } from "#/server/types";
-export type { Module, ModuleDefs as ModuleInfra, TenantResolver, Unit } from "#/server/types";
+export type { Module, ModuleInfra, TenantResolver, Unit } from "#/server/types";
 export type { AuditUnit } from "#/server/audit";
 export type { AclDeclaration, RoleGrants } from "#/server/auth";
 export { defineAcl, defineRoles } from "#/server/auth";

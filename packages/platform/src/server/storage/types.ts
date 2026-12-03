@@ -17,7 +17,7 @@ export interface StorageProvider {
 	region: string;
 	type: "s3";
 }
-export const StorageProviderSchema = z.object({
+const StorageProviderSchema = z.object({
 	credentials: z.object({
 		accessKeyId: z.string().min(1),
 		secretAccessKey: z.string().min(1),

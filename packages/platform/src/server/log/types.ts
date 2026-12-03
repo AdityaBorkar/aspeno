@@ -51,22 +51,6 @@ export interface ChildLogger {
 	warn: (message: string, metadata?: Record<string, JsonValue>) => void;
 }
 
-export interface LogUnit {
-	child: (context: Record<string, JsonValue>) => ChildLogger;
-	debug: (message: string, metadata?: Record<string, JsonValue>) => void;
-	destroy: () => Promise<void>;
-	error: (message: string, error?: Error, metadata?: Record<string, JsonValue>) => void;
-	fatal: (message: string, error?: Error, metadata?: Record<string, JsonValue>) => void;
-	getStats: (filter?: { service?: string; startTime?: Date; endTime?: Date }) => Promise<LogStats>;
-	info: (message: string, metadata?: Record<string, JsonValue>) => void;
-
-	log: (level: LogLevel, message: string, metadata?: Record<string, JsonValue>) => void;
-
-	readonly name: string;
-	query: (filter: LogQuery) => Promise<LogEntry[]>;
-	warn: (message: string, metadata?: Record<string, JsonValue>) => void;
-}
-
 export const LEVEL_PRIORITY = {
 	debug: 0,
 	error: 3,

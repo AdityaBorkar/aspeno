@@ -185,6 +185,13 @@ async function fetchTemplate(
 		.limit(1);
 	return template ?? null;
 }
+interface PendingMessage {
+	body: string;
+	channel: NonNullable<RoutedOutOfBand["channel"]>;
+	channelType: ChannelType;
+	subject: string | null;
+	to: string;
+}
 async function enqueueOutOfBandMessages(ctx: EnqueueContext): Promise<EnqueueResult> {
 	const { db, notificationId, parsed, pubsub, resolved, routed, template, tenantId } = ctx;
 	if (template && !template.is_active) {
@@ -196,47 +203,17 @@ async function enqueueOutOfBandMessages(ctx: EnqueueContext): Promise<EnqueueRes
 			})),
 		};
 	}
-	const params = templateParams(parsed);
 	const now = new Date();
 	const pushOutcomes = await dispatchPush(ctx);
 	const channelDecisions = routed.filter((decision) => decision.channelType !== CHANNEL_TYPE.PUSH);
 	// Partition skips before touching the database so one multi-row statement
 	// carries every outbox row for this notification.
-	const skipped: DispatchSkipped[] = [];
-	const pending: {
-		body: string;
-		channel: NonNullable<RoutedOutOfBand["channel"]>;
-		channelType: ChannelType;
-		subject: string | null;
-		to: string;
-	}[] = [];
-	for (const decision of channelDecisions) {
-		const skip = (reason: string): void => {
-			skipped.push({ channelType: decision.channelType, reason });
-		};
-		if (!decision.channel) {
-			skip("no_channel");
-			continue;
-		}
-		const to = addressFor(decision.channelType, resolved.to);
-		if (!to) {
-			skip("no_address");
-			continue;
-		}
-		if (decision.channelType === "whatsapp" && !template?.provider_template_id) {
-			skip("whatsapp_requires_provider_template");
-			continue;
-		}
-		const body = template ? renderTemplate(template.body, params) : (parsed.body ?? parsed.title);
-		const subject = template?.subject != null ? renderTemplate(template.subject, params) : null;
-		pending.push({
-			body,
-			channel: decision.channel,
-			channelType: decision.channelType,
-			subject,
-			to,
-		});
-	}
+	const { pending, skipped } = partitionChannelDecisions(
+		channelDecisions,
+		resolved.to,
+		template,
+		parsed,
+	);
 	const messageValues: (typeof commsMessage.$inferInsert)[] = pending.map((item) => ({
 		body: item.body,
 		channel_id: item.channel.id,
@@ -255,7 +232,66 @@ async function enqueueOutOfBandMessages(ctx: EnqueueContext): Promise<EnqueueRes
 		messageValues.length === 0
 			? []
 			: await db.insert(commsMessage).values(messageValues).returning();
-	const dispatched: DispatchedMessage[] = await Promise.all(
+	const dispatched = await publishQueuedMessages(pubsub, inserted);
+	mergePushOutcomes(dispatched, skipped, pushOutcomes);
+	return { dispatched, skipped };
+}
+function toPendingMessage(
+	decision: RoutedOutOfBand,
+	resolvedTo: ResolvedRecipient["to"],
+	template: CommsTemplate | null,
+	parsed: NotifyInput,
+	params: Record<string, JsonValue>,
+): { message: PendingMessage | null; skipReason: string | null } {
+	if (!decision.channel) {
+		return { message: null, skipReason: "no_channel" };
+	}
+	const to = addressFor(decision.channelType, resolvedTo);
+	if (!to) {
+		return { message: null, skipReason: "no_address" };
+	}
+	if (decision.channelType === "whatsapp" && !template?.provider_template_id) {
+		return { message: null, skipReason: "whatsapp_requires_provider_template" };
+	}
+	const body = template ? renderTemplate(template.body, params) : (parsed.body ?? parsed.title);
+	const subject = template?.subject != null ? renderTemplate(template.subject, params) : null;
+	return {
+		message: { body, channel: decision.channel, channelType: decision.channelType, subject, to },
+		skipReason: null,
+	};
+}
+function partitionChannelDecisions(
+	decisions: RoutedOutOfBand[],
+	resolvedTo: ResolvedRecipient["to"],
+	template: CommsTemplate | null,
+	parsed: NotifyInput,
+): { pending: PendingMessage[]; skipped: DispatchSkipped[] } {
+	const params = templateParams(parsed);
+	const pending: PendingMessage[] = [];
+	const skipped: DispatchSkipped[] = [];
+	for (const decision of decisions) {
+		const { message, skipReason } = toPendingMessage(
+			decision,
+			resolvedTo,
+			template,
+			parsed,
+			params,
+		);
+		if (skipReason) {
+			skipped.push({ channelType: decision.channelType, reason: skipReason });
+			continue;
+		}
+		if (message) {
+			pending.push(message);
+		}
+	}
+	return { pending, skipped };
+}
+async function publishQueuedMessages(
+	pubsub: PubSubUnit,
+	inserted: (typeof commsMessage.$inferSelect)[],
+): Promise<DispatchedMessage[]> {
+	return Promise.all(
 		inserted.map(async (row): Promise<DispatchedMessage> => {
 			await pubsub.publish(MESSAGE_EVENTS.QUEUED, {
 				channelType: row.channel_type,
@@ -265,6 +301,12 @@ async function enqueueOutOfBandMessages(ctx: EnqueueContext): Promise<EnqueueRes
 			return { channelType: row.channel_type, messageId: row.id };
 		}),
 	);
+}
+function mergePushOutcomes(
+	dispatched: DispatchedMessage[],
+	skipped: DispatchSkipped[],
+	pushOutcomes: EnqueueOutcome[],
+): void {
 	for (const outcome of pushOutcomes) {
 		if (outcome.dispatched) {
 			dispatched.push(outcome.dispatched);
@@ -273,7 +315,6 @@ async function enqueueOutOfBandMessages(ctx: EnqueueContext): Promise<EnqueueRes
 			skipped.push(outcome.skipped);
 		}
 	}
-	return { dispatched, skipped };
 }
 function pushSkip(reason: string): EnqueueOutcome {
 	return {

@@ -7,7 +7,6 @@
   "files": [
     "./docs",
     "package.json",
-    "README.md",
     "./src"
   ],
   "type": "module",
@@ -25,7 +24,6 @@
   },
   "scripts": {
     "build": "bun run ../../scripts/build.ts",
-    "build:dev": "bun run ../../scripts/build.ts --dev",
     "gen:auth-schema": "bunx auth generate --config ./src/server/auth/~config.ts --output ./src/server/db/schema/auth.gen.ts",
     "publish": "bun run build && bun publish"
   },
@@ -59,8 +57,7 @@
     "mssql": "^12.8.4",
     "mysql2": "^3.26.1",
     "pg-boss": "^12.40.1",
-    "pino": "^10.4.0",
-    "pino-pretty": "^13.2.0",
+    "pino": "catalog:",
     "web-push": "catalog:",
     "ws": "^8.23.1",
     "zod": "catalog:"
@@ -89,8 +86,7 @@
     },
     "files": [
       "./docs",
-      "package.json",
-      "README.md"
+      "package.json"
     ]
   }
 }

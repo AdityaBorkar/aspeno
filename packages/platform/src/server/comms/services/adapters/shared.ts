@@ -34,7 +34,7 @@ export interface DeliveryAdapter {
  * Exactly one credential shape must match; ambiguous or empty
  * credentials throw instead of silently defaulting to SMTP.
  */
-export function inferEmailKind(credential: ProviderCredential): ProviderKind {
+function inferEmailKind(credential: ProviderCredential): ProviderKind {
 	const matches: ProviderKind[] = [];
 	if (credential.accessKeyId && credential.secretAccessKey) {
 		matches.push(PROVIDER_KIND.SES);

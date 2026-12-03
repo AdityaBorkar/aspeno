@@ -45,7 +45,7 @@ interface PushLogger {
  */
 const GONE_STATUS_CODES = new Set([404, 410]);
 
-export async function listPushSubscriptions(
+async function listPushSubscriptions(
 	db: PostgresDatabase,
 	userId: string,
 ): Promise<CommsPushSubscription[]> {

@@ -21,6 +21,7 @@ import type {
 	ArrayModuleAccessors,
 	Module,
 	ModuleDefinition,
+	ModuleDefs,
 	PlatformUnits,
 	SchemaMap,
 	UnitAccessors,
@@ -38,38 +39,6 @@ export type ModuleByName<
 	TModules extends Module[],
 	TKey extends TModules[number]["$name"],
 > = Extract<TModules[number], { $name: TKey }>;
-
-type UnionToIntersection<TValue> = (
-	TValue extends unknown ? (value: TValue) => void : never
-) extends (value: infer TResult) => void
-	? TResult
-	: never;
-
-export type InferControlPlaneSchemas<TDefs extends ModuleDefinition[]> = UnionToIntersection<
-	TDefs[number] extends ModuleDefinition<infer _N, infer TModuleDefs>
-		? TModuleDefs extends { db: { control_plane_schemas: infer TCP } }
-			? TCP
-			: never
-		: never
->;
-
-export type InferTenantSchemas<TDefs extends ModuleDefinition[]> = UnionToIntersection<
-	TDefs[number] extends ModuleDefinition<infer _N, infer TModuleDefs>
-		? TModuleDefs extends { db: { tenant_schemas: infer TT } }
-			? TT
-			: never
-		: never
->;
-
-export type MergedSchemas<TDefs extends ModuleDefinition[]> = InferControlPlaneSchemas<TDefs> &
-	InferTenantSchemas<TDefs> &
-	Record<string, never>;
-
-export type InferModuleInstances<TDefs extends ModuleDefinition[]> = {
-	[K in keyof TDefs]: TDefs[K] extends ModuleDefinition<infer N, any>
-		? Module<N> & Readonly<Record<string, unknown>>
-		: never;
-};
 
 /** Units + modules assembled by {@link TenantPlatform.create}. */
 export interface CoreUnits<TModules extends Module[], TSchemas extends SchemaMap> {
@@ -118,6 +87,121 @@ function mergeSchemas(target: SchemaMap, source: SchemaMap, origin: string): voi
 	}
 }
 
+/** Add actions to the per-resource set, creating the set on first use. */
+function addActionsToSet(
+	target: Map<string, Set<string>>,
+	resource: string,
+	actions: Iterable<string>,
+): void {
+	let seen = target.get(resource);
+	if (!seen) {
+		seen = new Set();
+		target.set(resource, seen);
+	}
+	for (const action of actions) {
+		seen.add(action);
+	}
+}
+
+interface InfraAccumulator {
+	actionsByResource: Map<string, Set<string>>;
+	commsByKey: Map<string, { def: CommsTemplateDefinition; owner: string }>;
+	grantsByRole: Map<string, Map<string, Set<string>>>;
+}
+
+function accumulateModuleAcl(acc: InfraAccumulator, acl: Record<string, readonly string[]>): void {
+	for (const [resource, actions] of Object.entries(acl)) {
+		addActionsToSet(acc.actionsByResource, resource, actions);
+	}
+}
+
+function accumulateModuleRoles(acc: InfraAccumulator, roles: ModuleDefs["auth"]["roles"]): void {
+	if (!roles) {
+		return;
+	}
+	for (const [roleName, grants] of Object.entries(roles)) {
+		let byResource = acc.grantsByRole.get(roleName);
+		if (!byResource) {
+			byResource = new Map();
+			acc.grantsByRole.set(roleName, byResource);
+		}
+		for (const [resource, actions] of Object.entries(grants)) {
+			addActionsToSet(byResource, resource, actions);
+		}
+	}
+}
+
+function isSameTemplate(a: CommsTemplateDefinition, b: CommsTemplateDefinition): boolean {
+	return (
+		a.body === b.body &&
+		(a.subject ?? null) === (b.subject ?? null) &&
+		(a.providerTemplateId ?? null) === (b.providerTemplateId ?? null)
+	);
+}
+
+function registerCommsTemplate(
+	acc: InfraAccumulator,
+	template: CommsTemplateDefinition,
+	owner: string,
+): void {
+	const key = `${template.channelType}:${template.name}`;
+	const prior = acc.commsByKey.get(key);
+	if (!prior) {
+		acc.commsByKey.set(key, { def: template, owner });
+		return;
+	}
+	if (isSameTemplate(prior.def, template)) {
+		return;
+	}
+	throw new Error(
+		`Template collision: "${key}" is provided by both "${prior.owner}" and "${owner}" with different content`,
+	);
+}
+
+function collectOneModule(
+	acc: InfraAccumulator,
+	def: ModuleDefs,
+	owner: string,
+	controlPlaneSchemas: SchemaMap,
+	tenantSchemas: SchemaMap,
+): void {
+	mergeSchemas(
+		controlPlaneSchemas,
+		def.db.control_plane_schemas,
+		`module "${owner}" control-plane`,
+	);
+	mergeSchemas(tenantSchemas, def.db.tenant_schemas, `module "${owner}" tenant`);
+	accumulateModuleAcl(acc, def.auth.acl);
+	accumulateModuleRoles(acc, def.auth.roles);
+	for (const template of def.comms?.templates ?? []) {
+		registerCommsTemplate(acc, template, owner);
+	}
+}
+
+function freezeActions(
+	actionsByResource: Map<string, Set<string>>,
+): Record<string, readonly string[]> {
+	const acl: Record<string, readonly string[]> = {};
+	for (const [resource, seen] of actionsByResource) {
+		acl[resource] = [...seen];
+	}
+	return acl;
+}
+
+function freezeRoles(
+	grantsByRole: Map<string, Map<string, Set<string>>>,
+): Record<string, Record<string, readonly string[]>> {
+	const roles: Record<string, Record<string, readonly string[]>> = {};
+	for (const [roleName, byResource] of grantsByRole) {
+		const grants: Record<string, readonly string[]> = {};
+		for (const [resource, seen] of byResource) {
+			grants[resource] = [...seen];
+		}
+		roles[roleName] = grants;
+	}
+	return roles;
+}
+
 /**
  * Single aggregation for module schemas and ACLs. Used by both `create()` and
  * `$prepareInfra()` so eager provisioning and infra preparation never drift.
@@ -132,11 +216,13 @@ function collectModuleInfra(
 ): CollectedInfra {
 	const controlPlaneSchemas: SchemaMap = {};
 	const tenantSchemas: SchemaMap = {};
-	const actionsByResource = new Map<string, Set<string>>();
-	const grantsByRole = new Map<string, Map<string, Set<string>>>();
-	const commsByKey = new Map<string, { def: CommsTemplateDefinition; owner: string }>();
+	const acc: InfraAccumulator = {
+		actionsByResource: new Map(),
+		commsByKey: new Map(),
+		grantsByRole: new Map(),
+	};
 	for (const [resource, actions] of Object.entries(commsAcl)) {
-		actionsByResource.set(resource, new Set(actions));
+		acc.actionsByResource.set(resource, new Set(actions));
 	}
 	for (let i = 0; i < definitions.length; i++) {
 		const def = definitions[i]?.prepare();
@@ -144,74 +230,13 @@ function collectModuleInfra(
 		if (!def) {
 			continue;
 		}
-		mergeSchemas(
-			controlPlaneSchemas,
-			def.db.control_plane_schemas,
-			`module "${owner}" control-plane`,
-		);
-		mergeSchemas(tenantSchemas, def.db.tenant_schemas, `module "${owner}" tenant`);
-		for (const [resource, actions] of Object.entries(def.auth.acl)) {
-			let seen = actionsByResource.get(resource);
-			if (!seen) {
-				seen = new Set();
-				actionsByResource.set(resource, seen);
-			}
-			for (const action of actions) {
-				seen.add(action);
-			}
-		}
-		for (const [roleName, grants] of Object.entries(def.auth.roles ?? {})) {
-			let byResource = grantsByRole.get(roleName);
-			if (!byResource) {
-				byResource = new Map();
-				grantsByRole.set(roleName, byResource);
-			}
-			for (const [resource, actions] of Object.entries(grants)) {
-				let seen = byResource.get(resource);
-				if (!seen) {
-					seen = new Set();
-					byResource.set(resource, seen);
-				}
-				for (const action of actions) {
-					seen.add(action);
-				}
-			}
-		}
-		for (const template of def.comms?.templates ?? []) {
-			const key = `${template.channelType}:${template.name}`;
-			const prior = commsByKey.get(key);
-			if (prior) {
-				const same =
-					prior.def.body === template.body &&
-					(prior.def.subject ?? null) === (template.subject ?? null) &&
-					(prior.def.providerTemplateId ?? null) === (template.providerTemplateId ?? null);
-				if (!same) {
-					throw new Error(
-						`Template collision: "${key}" is provided by both "${prior.owner}" and "${owner}" with different content`,
-					);
-				}
-				continue;
-			}
-			commsByKey.set(key, { def: template, owner });
-		}
-	}
-	const acl: Record<string, readonly string[]> = {};
-	for (const [resource, seen] of actionsByResource) {
-		acl[resource] = [...seen];
-	}
-	const roles: Record<string, Record<string, readonly string[]>> = {};
-	for (const [roleName, byResource] of grantsByRole) {
-		const grants: Record<string, readonly string[]> = {};
-		for (const [resource, seen] of byResource) {
-			grants[resource] = [...seen];
-		}
-		roles[roleName] = grants;
+		collectOneModule(acc, def, owner, controlPlaneSchemas, tenantSchemas);
 	}
 	return {
-		acl,
-		commsTemplates: [...commsByKey.values()].map((entry) => entry.def),
+		acl: freezeActions(acc.actionsByResource),
+		commsTemplates: [...acc.commsByKey.values()].map((entry) => entry.def),
 		controlPlaneSchemas,
-		roles,
+		roles: freezeRoles(acc.grantsByRole),
 		tenantSchemas,
 	};
 }

@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { commsNotification } from "#/server/comms/db-schemas";
@@ -7,6 +6,7 @@ import { IdSchema } from "#/server/comms/schemas/utils";
 import { AUDIT_ACTION, AUDIT_ENTITY_TYPE } from "#/server/comms/utils/constants";
 import { auditAndPublish } from "#/server/comms/workflow-steps/audit";
 import { fetchNotificationStep } from "#/server/comms/workflow-steps/fetch-notification";
+import { updateReturningOrThrow } from "#/server/comms/workflow-steps/update-by-id";
 import { Workflow } from "#/server/workflows";
 
 const MarkReadInputSchema = z.object({ input: z.object({ id: IdSchema }) });
@@ -18,14 +18,13 @@ export const markRead = Workflow.name("comms.notification.mark-read")
 			return current;
 		}
 		const at = new Date();
-		const [updated] = await ctx.dbUnit.db
-			.update(commsNotification)
-			.set({ read_at: at, status: "read", updated_at: at })
-			.where(eq(commsNotification.id, input.id))
-			.returning();
-		if (!updated) {
-			throw new Error(`Notification with id "${input.id}" not found.`);
-		}
+		const updated = await updateReturningOrThrow(
+			ctx,
+			commsNotification,
+			input.id,
+			{ read_at: at, status: "read", updated_at: at },
+			"Notification",
+		);
 		await auditAndPublish(ctx, {
 			action: AUDIT_ACTION.MARKED_READ,
 			crudAction: "update",

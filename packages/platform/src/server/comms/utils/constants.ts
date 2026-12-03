@@ -134,7 +134,7 @@ export const SCHEDULED_JOBS = {
 export type ScheduledJob = (typeof SCHEDULED_JOBS)[keyof typeof SCHEDULED_JOBS];
 
 /** Priority by channel-type value (lower wins). Single source of truth. */
-export const CHANNEL_TYPE_PRIORITY = {
+const CHANNEL_TYPE_PRIORITY = {
 	email: 2,
 	inapp: 1,
 	other: 6,
@@ -197,7 +197,7 @@ export const EMAIL_PROVIDER_KINDS = [
 	PROVIDER_KIND.SMTP,
 ] as const;
 
-export const PROVIDER_KINDS_BY_CHANNEL_TYPE = {
+const PROVIDER_KINDS_BY_CHANNEL_TYPE = {
 	[CHANNEL_TYPE.EMAIL]: [...EMAIL_PROVIDER_KINDS],
 	[CHANNEL_TYPE.SMS]: [PROVIDER_KIND.TWILIO],
 	[CHANNEL_TYPE.WHATSAPP]: [PROVIDER_KIND.WHATSAPP_BUSINESS_API],
@@ -213,10 +213,8 @@ export function providerKindsForChannelType(
 	return PROVIDER_KINDS_BY_CHANNEL_TYPE[channelType as keyof typeof PROVIDER_KINDS_BY_CHANNEL_TYPE];
 }
 
-export const TERMINAL_MESSAGE_STATUSES = ["sent", "delivered", "failed"] as const;
-
-export const DEFAULT_LIST_LIMIT = 50;
-export const MAX_LIST_LIMIT = 200;
+const DEFAULT_LIST_LIMIT = 50;
+const MAX_LIST_LIMIT = 200;
 
 export function clampListLimit(limit: number | undefined): number {
 	if (limit === undefined) {

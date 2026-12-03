@@ -6,7 +6,6 @@ export const StorageBucketKindSchema = z.enum(["control-plane", "tenant", "other
 export type StorageBucketKind = z.infer<typeof StorageBucketKindSchema>;
 
 export const StorageBucketFiltersSchema = z.object({
-	// Bucket rows are cheap probes; default page is wider than the standard 50.
 	limit: LimitSchema.default(200),
 	offset: OffsetSchema,
 	search: z.optional(z.string()),

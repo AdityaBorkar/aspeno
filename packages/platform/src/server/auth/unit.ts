@@ -27,10 +27,7 @@ import type { AuthConfig, AuthService, AuthServiceDeps, RoleData, Session, User 
 import { createUser, deleteUser, getUser, updateUser } from "./user-service";
 import type { RoleGrants } from "./utils";
 
-export type { AclDeclaration, RoleGrants } from "./utils";
-export { defineAcl, defineRoles } from "./utils";
-export { toSession, toUser } from "./utils";
-export type { AuthConfig, AuthService, AuthServiceDeps, RoleData, Session, User } from "./types";
+export type { AuthConfig } from "./types";
 
 /** Stable programmatic surface over the auth services. Built once per service instance. */
 export interface AuthRestApi {
@@ -194,7 +191,6 @@ export class AuthUnit implements Unit {
 	}
 }
 
-export type BetterAuthInstance = ReturnType<typeof betterAuth>;
 export function createBetterAuthService(
 	config: AuthConfig,
 	db: DrizzleDB,

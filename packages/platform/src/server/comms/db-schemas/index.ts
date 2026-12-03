@@ -38,15 +38,6 @@ export { commsPushSubscription } from "#/server/comms/db-schemas/push-subscripti
 export { commsSetting } from "#/server/comms/db-schemas/setting";
 export { commsTemplate } from "#/server/comms/db-schemas/template";
 
-export const commsTables = {
-	commsChannel,
-	commsMessage,
-	commsNotification,
-	commsPreference,
-	commsSetting,
-	commsTemplate,
-} as const;
-
 /**
  * Provider rows and push subscriptions are host-global (control plane).
  * Everything else is per-tenant. Do not query commsProvider or

@@ -28,7 +28,6 @@ export const createOrganization = Workflow.name("organization.create")
 		const provisioning = await ctx.step
 			.run("provision-tenant", async () => {
 				const result = await ctx.dbUnit.provisionTenant(organizationId);
-				// Isolated S3 bucket per organization, mirroring the isolated database.
 				await ctx.storage.provisionTenantBucket(organizationId);
 				return result;
 			})

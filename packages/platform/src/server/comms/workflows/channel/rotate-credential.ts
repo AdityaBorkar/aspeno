@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { commsChannel } from "#/server/comms/db-schemas";
@@ -7,6 +6,7 @@ import { RotateChannelCredentialSchema } from "#/server/comms/schemas/channel";
 import { AUDIT_ACTION, AUDIT_ENTITY_TYPE } from "#/server/comms/utils/constants";
 import { auditAndPublish } from "#/server/comms/workflow-steps/audit";
 import { fetchChannelStep } from "#/server/comms/workflow-steps/fetch-channel";
+import { updateReturningOrThrow } from "#/server/comms/workflow-steps/update-by-id";
 import { Workflow } from "#/server/workflows";
 
 const RotateInputSchema = z.object({ input: RotateChannelCredentialSchema });
@@ -23,14 +23,13 @@ export const rotateChannelCredential = Workflow.name("comms.channel.rotate-crede
 		if (oldRef) {
 			await ctx.step.run("delete-old-credential", () => ctx.kvStore.del(oldRef));
 		}
-		const [updated] = await ctx.dbUnit.db
-			.update(commsChannel)
-			.set({ credential_ref: newRef, updated_at: new Date() })
-			.where(eq(commsChannel.id, input.id))
-			.returning();
-		if (!updated) {
-			throw new Error(`Channel with id "${input.id}" not found.`);
-		}
+		const updated = await updateReturningOrThrow(
+			ctx,
+			commsChannel,
+			input.id,
+			{ credential_ref: newRef, updated_at: new Date() },
+			"Channel",
+		);
 		await auditAndPublish(ctx, {
 			action: AUDIT_ACTION.CREDENTIAL_ROTATED,
 			entityId: updated.id,

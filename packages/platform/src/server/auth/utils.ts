@@ -47,19 +47,6 @@ export function defineRoles<const TRoles extends RoleGrants>(roles: TRoles): TRo
 	return roles;
 }
 
-/**
- * Extract resource names from an ACL declaration.
- */
-export type ExtractResources<TAcl extends AclDeclaration> = keyof TAcl;
-
-/**
- * Extract allowed actions for a given resource from an ACL declaration.
- */
-export type ExtractActions<
-	TAcl extends AclDeclaration,
-	TResource extends keyof TAcl,
-> = TAcl[TResource][number];
-
 export interface UserInput {
 	banExpires?: Date | null;
 	banned?: boolean | null;

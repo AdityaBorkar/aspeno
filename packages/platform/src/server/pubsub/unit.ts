@@ -255,7 +255,6 @@ export class PubSubUnit {
 			);
 		}
 		const workHandler: WorkHandler<object> = async (jobs) => {
-			// oxlint-disable eslint/no-await-in-loop
 			for (const job of jobs) {
 				const handlerDb =
 					tenantId && !isGlobalTenantId(tenantId)
@@ -285,7 +284,6 @@ export class PubSubUnit {
 					},
 				);
 			}
-			// oxlint-enable eslint/no-await-in-loop
 		};
 		return workHandler;
 	}

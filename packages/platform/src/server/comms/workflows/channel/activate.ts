@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { commsChannel } from "#/server/comms/db-schemas";
@@ -7,6 +6,7 @@ import { ActivateChannelSchema } from "#/server/comms/schemas/channel";
 import { AUDIT_ACTION, AUDIT_ENTITY_TYPE } from "#/server/comms/utils/constants";
 import { auditAndPublish } from "#/server/comms/workflow-steps/audit";
 import { fetchChannelStep } from "#/server/comms/workflow-steps/fetch-channel";
+import { updateReturningOrThrow } from "#/server/comms/workflow-steps/update-by-id";
 import { Workflow } from "#/server/workflows";
 
 const ActivateInputSchema = z.object({ input: ActivateChannelSchema });
@@ -22,14 +22,13 @@ export const activateChannel = Workflow.name("comms.channel.activate")
 				`Channel "${input.id}" must be verified (channels.test) before it can be activated.`,
 			);
 		}
-		const [updated] = await ctx.dbUnit.db
-			.update(commsChannel)
-			.set({ status: "active", updated_at: new Date() })
-			.where(eq(commsChannel.id, input.id))
-			.returning();
-		if (!updated) {
-			throw new Error(`Channel with id "${input.id}" not found.`);
-		}
+		const updated = await updateReturningOrThrow(
+			ctx,
+			commsChannel,
+			input.id,
+			{ status: "active", updated_at: new Date() },
+			"Channel",
+		);
 		await auditAndPublish(ctx, {
 			action: AUDIT_ACTION.ACTIVATED,
 			crudAction: "update",

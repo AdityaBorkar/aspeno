@@ -11,7 +11,7 @@ The Console Plane is the control-plane module managing organizations, contractor
 ```ts title="src/module.ts"
 export class Console implements Module<"console"> {
  static create(config: ConsoleConfig): Console;
- readonly $name = "console"; // proxy key: p.console
+ readonly $name = "console"; 
  readonly $dependencies: readonly string[] = [];
 }
 ```

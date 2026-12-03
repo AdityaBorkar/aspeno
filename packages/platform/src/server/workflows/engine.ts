@@ -51,7 +51,7 @@ function isWorkflowStep<TSchemasOrDefs>(
 }
 
 /** The JSON-serializable error envelope stored on workflow step/run rows. */
-export interface SerializedError {
+interface SerializedError {
 	attempts?: number;
 	cause?: SerializedError;
 	message: string;
@@ -378,7 +378,7 @@ export class WorkflowStep<
  * `WorkflowEngine` queues run/step rows, applies retries, and persists outcomes. Create one per
  * database; concurrent runs are safe because per-run state lives in the run context, not here.
  */
-export class WorkflowEngine {
+class WorkflowEngine {
 	private readonly defaultOptions?: RunOptions;
 
 	constructor(options?: RunOptions) {

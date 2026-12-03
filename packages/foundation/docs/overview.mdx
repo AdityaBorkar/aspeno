@@ -1,0 +1,115 @@
+---
+title: Overview
+description: Architecture, tenancy model, initialization, and config of the Foundation module.
+icon: IconInfoCircle
+---
+
+The Foundation module owns polymorphic master data — contacts, addresses, and connections plus tenant reference data — with shared label and org-branch taxonomy.
+
+## Module
+
+```ts title="src/module.ts"
+export class Foundation implements Module<"foundation"> {
+	static create(config: FoundationConfig): ModuleDefinition<"foundation">;
+	readonly $name = "foundation";
+	readonly $dependencies: readonly string[] = [];
+}
+```
+
+## Configuration
+
+```ts title="src/module.ts"
+export type FoundationConfig = undefined;
+```
+
+```ts
+import { Foundation } from "@aspeno/foundation";
+
+const foundation = Foundation.create(undefined);
+```
+
+No external config; DB/ACL declared via `prepare()` returning `defs` (`src/definitions/index.ts`).
+
+## Dependencies
+
+No module dependencies (`$dependencies: []`). `Foundation.create(config)` returns a module definition: `prepare()` returns `defs` (ACL + control-plane/tenant schemas), `initialize()` returns the `Foundation` instance exposing the `addresses`, `connections`, `contacts`, `entities`, `labels`, `orgBranches`, `paymentMethods`, `settings`, and `unitsOfMeasure` workflow groups. Workflows reach the tenant database as `ctx.dbUnit.db` and credential secrets as `ctx.kvStore` (platform `KvStoreUnit`).
+
+| Dependency | Kind    | Purpose                                                                                  |
+| ---------- | ------- | ---------------------------------------------------------------------------------------- |
+| `db`       | unit    | Tenant tables (`tenant_schemas`); `control_plane_schemas = {}`                            |
+| `kvStore`  | unit    | Encrypted credential storage for `master_connection.credential_ref` via `ctx.kvStore`     |
+
+## Architecture
+
+```mermaid
+flowchart TB
+  subgraph TenantDB[tenant database]
+    direction LR
+    subgraph Poly[polymorphic — entity_type + entity_id]
+      A[master_address]
+      C[master_contact]
+      CO[master_connection]
+      PM[master_payment_method]
+    end
+    subgraph Taxonomy[taxonomy]
+      L[master_label]
+      EL[master_entity_label]
+      OB[org_branch]
+    end
+    subgraph Ref[reference]
+      E[master_entity]
+      UOM[master_unit_of_measure]
+      S[master_setting]
+    end
+  end
+  KV[(KvStoreUnit<br/>credential_ref)] --- CO
+```
+
+All tables are tenant schemas (`master_` / `org_branch`); there are no control-plane tables.
+
+## Key concepts
+
+### Polymorphic ownership
+
+`master_address`, `master_contact`, `master_connection`, and `master_payment_method` carry `entity_type` (`master_entity_type`) + `entity_id`. `master_contact` allows `null` for global address-book entries. Other tables are tenant-wide.
+
+### Labels and entity labels
+
+`master_label` is the taxonomy; `master_entity_label` is the join (`entity_type`, `entity_id`, `label_id`, `applied_by`). Unique on `(entity_type, entity_id, label_id)`.
+
+### Org branches
+
+`org_branch` models organizational hierarchy with `code` (unique), `type` (`org_branch_type`), `parent_org_branch` (self-ref, nullable), a `gstin`, and billing/location address + contact pointers into the shared master address book (`billing_address_id` / `location_address_id` → `master_address`, `billing_contact_id` / `location_contact_id` → `master_contact`). Workflows: `create`, `get`, `list`, `tree`, `update` (exposed as `p.foundation.orgBranches`).
+
+### Connections and secrets
+
+`master_connection` stores `type`, `status`, `base_url`, and `credential_ref` — never plaintext. `connections.create` and `rotateCredential` write the secret to the platform `kvStore`; `check` tests `base_url` and records `last_tested_at`.
+
+### Settings scoping
+
+`master_setting` is a KV store. `user_id` null rows hold tenant-wide `org.*` keys; other rows are per-user. Unique on `(user_id, key)` nulls-not-distinct.
+
+## Relationships
+
+```mermaid
+flowchart LR
+  subgraph Owners[owner types — master_entity_type]
+    ORG[organization]
+    BR[branch]
+    OB2[org_branch]
+    CON[connection]
+    CT[contact]
+    ENT[entity]
+  end
+  Owners -->|entity_type + entity_id| A[master_address]
+  Owners -->|entity_type + entity_id| C[master_contact]
+  Owners -->|entity_type + entity_id| CO[master_connection]
+  Owners -->|entity_type + entity_id| PM[master_payment_method]
+  L[master_label] -->|label_id| EL[master_entity_label]
+  Owners -->|entity_type + entity_id| EL
+  OB[org_branch] -->|parent_org_branch| OB
+  UOM[master_unit_of_measure] -->|base_unit_id| UOM
+  E[master_entity] -. organization_id .-> ORG
+```
+
+All FKs are soft (logical, workflow-enforced). `master_entity_label` and `org_branch` parent are app-enforced; the UOM base-unit invariant is helper-enforced.

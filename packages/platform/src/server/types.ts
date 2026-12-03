@@ -1,15 +1,10 @@
 import type { PgSchema, PgTable } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 
-import type { AuditUnit } from "#/server/audit";
 import type { AuthUnit, RoleGrants } from "#/server/auth";
-import type { CommsTemplateDefinition } from "#/server/comms/templates";
-import type { CommsUnit } from "#/server/comms/unit";
 import type { DatabaseUnit } from "#/server/db";
 import type { KvStoreUnit } from "#/server/kv-store";
-import type { LogUnit } from "#/server/log";
 import type { PubSubUnit } from "#/server/pubsub";
-import type { RpcUnit } from "#/server/rpc";
 import type { StorageUnit } from "#/server/storage";
 
 export type SchemaMap = Record<
@@ -36,9 +31,6 @@ export interface ModuleDefs<TCP extends SchemaMap = SchemaMap, TT extends Schema
 	auth: {
 		acl: Record<string, readonly string[]>;
 		roles?: RoleGrants;
-	};
-	comms?: {
-		templates: readonly CommsTemplateDefinition[];
 	};
 	db: {
 		control_plane_schemas: TCP;
@@ -82,7 +74,7 @@ export interface Module<TName extends string = string> {
  * accepts (new architecture).
  *
  * - `prepare()` returns `defs` (`auth.acl` + `db` schemas, optionally
- *   `auth.roles` / `comms.templates`) for infra collection.
+ *   `auth.roles`) for infra collection.
  * - `initialize()` returns the module instance (workflow groups).
  * - `cleanup()` releases module resources (usually a no-op).
  */
@@ -96,14 +88,10 @@ export interface ModuleDefinition<
 }
 
 export interface PlatformUnits<TSchemas extends SchemaMap = Record<string, never>> {
-	audit: AuditUnit;
 	auth: AuthUnit;
-	comms: CommsUnit;
 	db: DatabaseUnit<TSchemas>;
 	kvStore: KvStoreUnit;
-	logs: LogUnit;
 	pubsub: PubSubUnit;
-	rpc: RpcUnit;
 	storage: StorageUnit;
 }
 

@@ -13,9 +13,8 @@ Bun-only monorepo (`bun install`, `bun run`, `bunx`). `bunfig.toml` sets `instal
 
 - Only two workspace packages: `packages/platform` (framework), `packages/console` (domain module).
 - Platform entrypoints (no root `.` export): `@aspeno/platform/server`, `@aspeno/platform/client`, `@aspeno/platform/server/db-schemas`, CLI bin `aspen`. Server class is `TenantPlatform` in `packages/platform/src/server/platform.ts`.
-- Server units (9): `audit auth comms db kvStore logs pubsub rpc storage` (see `PlatformUnits` in `src/server/types.ts`). Client units (3): `auth logs rpc`.
-- Domain modules use the `ModuleDefinition` pattern — see `packages/console/src/module.ts`, not the README: `static create(config)` returns `{ initialize, prepare, cleanup }`; `prepare()` returns `ModuleDefs` (`auth.acl` + `db.control_plane_schemas`/`tenant_schemas`, optional `auth.roles`/`comms.templates`); instance carries `$name`, `$dependencies`, workflow groups, no lifecycle methods. Tenancy is database-per-tenant (control-plane + per-tenant DBs).
-- `packages/platform/README.md` is stale (~1900 lines, describes old 7-unit `Platform.create` API). Trust `src/server/types.ts`, `src/server/platform.ts`, and `packages/console/src/module.ts` instead.
+- Server units (7): `audit auth db kvStore pubsub rpc storage` (see `PlatformUnits` in `src/server/types.ts`). Client units (3): `auth logs rpc`.
+- Domain modules use the `ModuleDefinition` pattern — see `packages/console/src/module.ts`, not the README: `static create(config)` returns `{ initialize, prepare, cleanup }`; `prepare()` returns `ModuleDefs` (`auth.acl` + `db.control_plane_schemas`/`tenant_schemas`, optional `auth.roles`); instance carries `$name`, `$dependencies`, workflow groups, no lifecycle methods. Tenancy is database-per-tenant (control-plane + per-tenant DBs). Source of truth: `packages/platform/src/server/types.ts` and `packages/platform/src/server/platform.ts`.
 
 ## Build / imports / generated files
 

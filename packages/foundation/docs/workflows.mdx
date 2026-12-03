@@ -1,0 +1,201 @@
+---
+title: Workflows
+description: Workflows exposed by the Foundation module.
+icon: IconListCheck
+---
+
+The Foundation module exposes `addresses`, `connections`, `contacts`, `entities`, `labels`, `orgBranches`, `paymentMethods`, `settings`, and `unitsOfMeasure` via `p.foundation` (`$name = "foundation"`).
+
+Workflows validate with Zod; `create` takes a single input object, `update` takes `{ id, patch }` where `undefined` leaves the column untouched. Every workflow declares its ACL via `.auth({ action, resource })` — the engine denies actors without the grant (`ForbiddenError`) before the run starts. Mutations announce themselves with a single `ctx.notify()` (audit entry + event); reads are quiet. Workflows reuse each other inline via `ctx.runWorkflow()`, which executes the child as a persisted step of the current run instead of a nested run.
+
+## Features
+
+### Addresses
+
+```ts
+await p.foundation.addresses.create({
+	entityType: "organization",
+	entityId,
+	line1,
+	city,
+	state,
+	postalCode,
+	country,
+	label,
+});
+await p.foundation.addresses.get({ id });
+await p.foundation.addresses.update({ id, patch: { city, state } });
+await p.foundation.addresses.delete({ id });
+await p.foundation.addresses.list({ entityType: "organization", entityId, filters: { country } });
+```
+
+Country is ISO 3166-1 alpha-2, normalized uppercase.
+
+### Contacts
+
+```ts
+await p.foundation.contacts.create({
+	entityType: "organization",
+	entityId,
+	name,
+	type: "insurer",
+	email,
+});
+await p.foundation.contacts.create({ firstName, lastName, email, phone, company, title }); // global when entityType/entityId omitted
+await p.foundation.contacts.get({ id });
+await p.foundation.contacts.update({ id, patch: { phone } });
+await p.foundation.contacts.list({ entityType: "organization", entityId, filters: {} });
+await p.foundation.contacts.remove({ id, reason: "Left the project" }); // soft-remove with reason
+await p.foundation.contacts.delete({ id }); // hard delete
+```
+
+Global contacts have `entity_type` / `entity_id` null.
+
+### Entities
+
+```ts
+await p.foundation.entities.create({
+	name,
+	type: "hospital",
+	industry: "Healthcare",
+	taxId,
+	timezone: "Asia/Kolkata",
+});
+await p.foundation.entities.get({ id });
+await p.foundation.entities.update({ id, patch: { status: "archived" } });
+await p.foundation.entities.delete({ id });
+await p.foundation.entities.list({ filters: { type, status, search } });
+```
+
+`code` is unique per tenant. Status `active ↔ inactive → archived` (terminal).
+
+### Org branches
+
+```ts
+await p.foundation.orgBranches.create({
+	name,
+	code: "HQ-001",
+	type: "headquarters",
+	parentOrgBranch: parentId,
+	gstin: "29ABCDE1234F1Z5",
+	billingAddressId: addressId,
+	locationAddressId: addressId,
+	billingContactId: contactId,
+	locationContactId: contactId,
+});
+await p.foundation.orgBranches.get({ id });
+await p.foundation.orgBranches.list({ filters: { type, parentOrgBranch } });
+await p.foundation.orgBranches.tree({}); // whole hierarchy
+await p.foundation.orgBranches.update({ id, patch: { name, gstin: "07ABCDE1234F1Z5" } });
+```
+
+`code` is unique. `parent_org_branch` is self-referential; root rows have `null`. Address/contact
+pointers are soft references and may target any `master_address` / `master_contact` row in the
+tenant; `null` clears them.
+
+### Payment methods
+
+```ts
+await p.foundation.paymentMethods.create({
+	entityType: "entity",
+	entityId,
+	name: "Business UPI",
+	type: "upi",
+	upiId: "business@okhdfcbank",
+	direction: "both",
+});
+await p.foundation.paymentMethods.get({ id });
+await p.foundation.paymentMethods.update({ id, patch: { name } });
+await p.foundation.paymentMethods.delete({ id });
+await p.foundation.paymentMethods.activate({ id });
+await p.foundation.paymentMethods.deactivate({ id });
+await p.foundation.paymentMethods.setPrimary({ id }); // one primary per (entityType, entityId, direction)
+await p.foundation.paymentMethods.list({ entityType, entityId, filters: { type, direction, status } });
+```
+
+Card data is masked only (`card_brand`, `card_last4`, expiry). `setPrimary` clears other primaries in scope.
+
+### Settings
+
+```ts
+await p.foundation.settings.set({ key: "org.branding", value: { accentColor: "#0EA5E9" } });
+await p.foundation.settings.set({ key: "home_dashboard", value: dashboardId }); // per-user when key not org.*
+await p.foundation.settings.get({ key: "org.branding" });
+```
+
+`org.*` keys are tenant-wide (`user_id` null); other keys are per-user. `set` upserts.
+
+### Units of measure
+
+```ts
+await p.foundation.unitsOfMeasure.create({
+	name: "Kilogram",
+	code: "KG",
+	category: "mass",
+	symbol: "kg",
+	isBaseUnit: true,
+});
+await p.foundation.unitsOfMeasure.create({
+	name: "Gram",
+	code: "G",
+	category: "mass",
+	isBaseUnit: false,
+	baseUnitId: kgId,
+	conversionFactor: 1000,
+});
+await p.foundation.unitsOfMeasure.get({ id });
+await p.foundation.unitsOfMeasure.update({ id, patch: { symbol } });
+await p.foundation.unitsOfMeasure.delete({ id }); // blocked if referenced as base_unit_id
+await p.foundation.unitsOfMeasure.list({ filters: { category, isActive } });
+await p.foundation.unitsOfMeasure.convert({ fromUomId, toUomId, quantity: 2 });
+await p.foundation.unitsOfMeasure.publish({ id });
+await p.foundation.unitsOfMeasure.retire({ id, reason: "Superseded" });
+await p.foundation.unitsOfMeasure.setDefault({ id });
+await p.foundation.unitsOfMeasure.versions({ id });
+await p.foundation.unitsOfMeasure.seed({});
+```
+
+One base unit per category; the invariant is helper-enforced. Only published units convert; factor/precision changes need a reason and record a version.
+
+### Labels
+
+```ts
+await p.foundation.labels.create({
+	name: "priority",
+	color: "#EF4444",
+	scopeType: "task",
+	scopeId: projectId,
+});
+await p.foundation.labels.get({ id });
+await p.foundation.labels.update({ id, patch: { color } });
+await p.foundation.labels.delete({ id });
+await p.foundation.labels.list({ filters: { scopeType, scopeId, search } });
+await p.foundation.labels.apply({ labelId, entityId, entityType: "task", appliedBy });
+await p.foundation.labels.remove({ entityId, entityType: "task", labelId });
+await p.foundation.labels.listByLabel({ labelId }); // entities carrying the label
+```
+
+Scoped labels: `scopeType` / `scopeId` nullable; global when both null. `apply` is idempotent via `onConflictDoNothing`.
+
+### Connections
+
+```ts
+await p.foundation.connections.create({
+	entityType,
+	entityId,
+	name,
+	type: "api_key",
+	baseUrl: "https://api.example.com",
+	credential: { apiKey: "..." },
+});
+await p.foundation.connections.get({ id });
+await p.foundation.connections.update({ id, patch: { name, status: "inactive" } });
+await p.foundation.connections.delete({ id });
+await p.foundation.connections.check({ id }); // tests base_url, updates last_tested_at
+await p.foundation.connections.rotateCredential({ id, credential: { apiKey: "..." } });
+await p.foundation.connections.list({ entityType, entityId, filters: {} });
+```
+
+Credentials are stored in the platform `kvStore` under `credential_ref`; plaintext never persists in the row.
+
+Links: [Events](/docs/foundation/events) · [DB Schemas](/docs/foundation/db-schemas)

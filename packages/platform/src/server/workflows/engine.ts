@@ -5,7 +5,8 @@ import { and, eq } from "drizzle-orm";
 import type { PostgresDatabase } from "drizzle-orm/postgres";
 
 import type { DatabaseUnit } from "#/server/db";
-import { workflowRuns } from "#/server/db/schema";
+import { workflowExecutions, workflowLogs } from "#/server/db/schema";
+import { RunLogger } from "#/server/log";
 import type { ChildLogger } from "#/server/log";
 import type { JsonValue } from "#/server/types";
 import { context, getContext, isGlobalTenantId } from "#/server/utils";
@@ -87,34 +88,51 @@ async function validateInput<TInput, TOutput>(
 	return result.value;
 }
 
-const NOTIFY_CRUD_ACTION = {
-	CREATED: "create",
-	DELETED: "delete",
-	UPDATED: "update",
-} as const;
-
 /** JSON-normalize a notify payload (Dates become ISO strings); null stays null. */
 function normalizeNotifyData(data: unknown): Record<string, JsonValue> | null {
 	if (data === undefined || data === null) {
 		return null;
 	}
-	// SAFETY: audit jsonb columns and pubsub payloads must be JSON; the
+	// SAFETY: pubsub payloads must be JSON; the
 	// round-trip normalizes Dates to ISO strings (structuredClone would keep
 	// them as Dates) and drops non-JSON values.
 	const serialized = JSON.stringify(data);
 	return JSON.parse(serialized) as Record<string, JsonValue>;
 }
 
+/** Field-level diff between two states; used for pubsub `diffData` when omitted. */
+function diffNotifyStates(
+	before?: Record<string, JsonValue> | null,
+	after?: Record<string, JsonValue> | null,
+): Record<string, { new: unknown; old: unknown }> | undefined {
+	if (!before && !after) {
+		return undefined;
+	}
+	const beforeMap = before ?? {};
+	const afterMap = after ?? {};
+	const keys = new Set([...Object.keys(beforeMap), ...Object.keys(afterMap)]);
+	const changes: Record<string, { new: unknown; old: unknown }> = {};
+	for (const key of keys) {
+		const oldVal = beforeMap[key];
+		const newVal = afterMap[key];
+		if (JSON.stringify(oldVal) !== JSON.stringify(newVal)) {
+			changes[key] = { new: newVal, old: oldVal };
+		}
+	}
+	return Object.keys(changes).length > 0 ? changes : undefined;
+}
+
 /**
- * Shared implementation of `ctx.notify()`: one audit entry plus one pubsub
- * event, with id, timestamp, tenantId, actorId, workflowId and status filled
- * in. The topic derives from the entity and action
- * (`contractor.created`-style, lowercase).
+ * Shared implementation of `ctx.notify()`: one pubsub event with id,
+ * timestamp, tenantId, actorId, workflowId and status filled in. The topic
+ * derives from the entity and action (`contractor.created`-style,
+ * lowercase). Audit trail writes live in the foundation module
+ * (`p.foundation.audit`); callers that need an audit entry write it
+ * explicitly alongside `notify()`.
  */
 async function notifyWorkflowEvent(
 	deps: {
 		actorId: string | undefined;
-		audit: WorkflowContext["audit"];
 		pubsub: WorkflowContext["pubsub"];
 		runId: string;
 		tenantId: string | undefined;
@@ -126,19 +144,8 @@ async function notifyWorkflowEvent(
 	const newState = normalizeNotifyData(input.newData);
 	const changes =
 		input.diffData === undefined
-			? normalizeNotifyData(deps.audit.diff(previousState, newState) ?? null)
+			? normalizeNotifyData(diffNotifyStates(previousState, newState) ?? null)
 			: normalizeNotifyData(input.diffData);
-	await deps.audit.write({
-		action: topic,
-		actorId: deps.actorId ?? "system",
-		crudAction: NOTIFY_CRUD_ACTION[input.action],
-		entityId: input.entityId,
-		entityType: input.entityType,
-		newState,
-		previousState,
-		workflowRunId: deps.runId,
-		...(changes ? { changes } : {}),
-	});
 	await deps.pubsub.publish(topic, {
 		action: input.action,
 		actorId: deps.actorId ?? "system",
@@ -398,6 +405,28 @@ class WorkflowEngine {
 		return db;
 	}
 
+	/** Append one lifecycle event to `workflow_logs`. */
+	private async appendLog(input: {
+		executionId: string;
+		level: string;
+		logsJsonl?: string | null;
+		message: string;
+		metadata?: unknown;
+		stepName?: string | null;
+	}): Promise<void> {
+		await this.resolveDb()
+			.insert(workflowLogs)
+			.values({
+				execution_id: input.executionId,
+				level: input.level,
+				logs_jsonl: input.logsJsonl ?? null,
+				message: input.message,
+				metadata: input.metadata ?? {},
+				step_name: input.stepName ?? null,
+				tenant_id: resolveWorkflowTenantId(context.getStore()?.tenantId),
+			});
+	}
+
 	/**
 	 * Enforce a workflow `.auth()` requirement before the run starts (no run
 	 * row is recorded for denied attempts). Actor-less runs — schedules,
@@ -440,13 +469,13 @@ class WorkflowEngine {
 		const db = this.resolveDb();
 
 		const [existing] = await db
-			.select({ output: workflowRuns.output })
-			.from(workflowRuns)
+			.select({ output: workflowExecutions.output })
+			.from(workflowExecutions)
 			.where(
 				and(
-					eq(workflowRuns.parent_id, runId),
-					eq(workflowRuns.step_name, name),
-					eq(workflowRuns.status, "completed"),
+					eq(workflowExecutions.parent_id, runId),
+					eq(workflowExecutions.step_name, name),
+					eq(workflowExecutions.status, "completed"),
 				),
 			)
 			.limit(1);
@@ -459,7 +488,7 @@ class WorkflowEngine {
 		const stepId = crypto.randomUUID();
 		const startedAt = new Date();
 
-		await db.insert(workflowRuns).values({
+		await db.insert(workflowExecutions).values({
 			id: stepId,
 			parent_id: runId,
 			started_at: startedAt,
@@ -468,23 +497,50 @@ class WorkflowEngine {
 			tenant_id: resolveWorkflowTenantId(context.getStore()?.tenantId),
 			workflow_name: name,
 		});
+		await this.appendLog({
+			executionId: runId,
+			level: "info",
+			message: `Step "${name}" started`,
+			stepName: name,
+		});
 
 		// oxlint-disable eslint/no-await-in-loop
 		for (let attempt = 1; attempt <= maxAttempts; attempt++) {
 			try {
 				const result = await fn();
 				await this.markStepCompleted(stepId, { attempt, result, startedAt });
+				await this.appendLog({
+					executionId: runId,
+					level: "info",
+					message: `Step "${name}" completed`,
+					metadata: { attempt },
+					stepName: name,
+				});
 				return result;
 			} catch (error) {
 				const normalized = normalizeError(error);
 
 				if (attempt < maxAttempts) {
 					await this.markStepRetrying(stepId, { attempt, error: normalized });
+					await this.appendLog({
+						executionId: runId,
+						level: "warn",
+						message: `Step "${name}" retrying (attempt ${attempt})`,
+						metadata: { attempt, error: serializeError(normalized) },
+						stepName: name,
+					});
 				} else {
 					await this.markStepFailed(stepId, {
 						attempts: maxAttempts,
 						error: normalized,
 						startedAt,
+					});
+					await this.appendLog({
+						executionId: runId,
+						level: "error",
+						message: `Step "${name}" failed after ${maxAttempts} attempt(s)`,
+						metadata: { attempts: maxAttempts, error: serializeError(normalized) },
+						stepName: name,
 					});
 					log?.error(`Workflow step "${name}" failed after ${maxAttempts} attempt(s)`, normalized, {
 						attempts: maxAttempts,
@@ -504,14 +560,14 @@ class WorkflowEngine {
 		stepId: string,
 		outcome: {
 			attempt: number;
-			result: typeof workflowRuns.$inferInsert.output;
+			result: typeof workflowExecutions.$inferInsert.output;
 			startedAt: Date;
 		},
 	): Promise<void> {
 		const { attempt, result, startedAt } = outcome;
 		const completedAt = new Date();
 		await this.resolveDb()
-			.update(workflowRuns)
+			.update(workflowExecutions)
 			.set({
 				attempt,
 				completed_at: completedAt,
@@ -519,7 +575,7 @@ class WorkflowEngine {
 				output: result ?? null,
 				status: "completed",
 			})
-			.where(eq(workflowRuns.id, stepId));
+			.where(eq(workflowExecutions.id, stepId));
 	}
 
 	private async markStepRetrying(
@@ -527,9 +583,9 @@ class WorkflowEngine {
 		outcome: { attempt: number; error: Error },
 	): Promise<void> {
 		await this.resolveDb()
-			.update(workflowRuns)
+			.update(workflowExecutions)
 			.set({ attempt: outcome.attempt, error: serializeError(outcome.error), status: "running" })
-			.where(eq(workflowRuns.id, stepId));
+			.where(eq(workflowExecutions.id, stepId));
 	}
 
 	private async markStepFailed(
@@ -541,7 +597,7 @@ class WorkflowEngine {
 		const serialized = serializeError(error);
 		serialized.attempts = maxAttempts;
 		await this.resolveDb()
-			.update(workflowRuns)
+			.update(workflowExecutions)
 			.set({
 				attempt: maxAttempts,
 				completed_at: completedAt,
@@ -549,7 +605,7 @@ class WorkflowEngine {
 				error: serialized,
 				status: "failed",
 			})
-			.where(eq(workflowRuns.id, stepId));
+			.where(eq(workflowExecutions.id, stepId));
 	}
 
 	/** Executes a workflow from start to (completed or failed) persistence. */
@@ -562,7 +618,7 @@ class WorkflowEngine {
 		const hasOverrides = Object.keys(effectiveOptions).length > 0;
 		const store = getContext(hasOverrides ? effectiveOptions : undefined);
 		return context.run(store, async () => {
-			const { actorId, audit, comms, db, kvStore, pubsub, auth, storage } = store;
+			const { actorId, db, kvStore, pubsub, auth, storage } = store;
 
 			let currentInput = input;
 			if (config.schema) {
@@ -573,10 +629,11 @@ class WorkflowEngine {
 			}
 			const runId = crypto.randomUUID();
 			const startedAt = new Date();
-			const log = store.log.child({ runId, workflowName: config.name });
+			const runLogger = new RunLogger();
+			const log = runLogger.child({ runId, workflowName: config.name });
 			log.info(`Workflow "${config.name}" started`, { runId });
 
-			await db.insert(workflowRuns).values({
+			await db.insert(workflowExecutions).values({
 				id: runId,
 				input: currentInput ?? null,
 				parent_id: null,
@@ -586,13 +643,17 @@ class WorkflowEngine {
 				tenant_id: resolveWorkflowTenantId(store.tenantId),
 				workflow_name: config.name,
 			});
+			await this.appendLog({
+				executionId: runId,
+				level: "info",
+				message: `Workflow "${config.name}" started`,
+				metadata: { workflowName: config.name },
+			});
 
 			const stepRunner = new WorkflowRunner<TSchemasOrDefs>(this, () => ctx, runId);
 			const ctx: WorkflowContext<TSchemasOrDefs> = {
 				actorId,
-				audit,
 				auth,
-				comms,
 				config: effectiveOptions.config ?? {},
 				// SAFETY: the resolved db is a valid built-in Postgres drizzle instance for the merged schemas.
 				db: store.db,
@@ -603,7 +664,6 @@ class WorkflowEngine {
 					notifyWorkflowEvent(
 						{
 							actorId,
-							audit,
 							pubsub,
 							runId,
 							tenantId: store.tenantId,
@@ -630,14 +690,21 @@ class WorkflowEngine {
 				});
 
 				await db
-					.update(workflowRuns)
+					.update(workflowExecutions)
 					.set({
 						completed_at: completedAt,
 						duration_ms: durationMs(startedAt, completedAt),
 						output: output ?? null,
 						status: "completed",
 					})
-					.where(eq(workflowRuns.id, runId));
+					.where(eq(workflowExecutions.id, runId));
+				await this.appendLog({
+					executionId: runId,
+					level: "info",
+					logsJsonl: runLogger.toJSONL() || null,
+					message: `Workflow "${config.name}" completed`,
+					metadata: { durationMs: durationMs(startedAt, completedAt) },
+				});
 
 				return output;
 			} catch (error) {
@@ -650,14 +717,24 @@ class WorkflowEngine {
 				});
 
 				await db
-					.update(workflowRuns)
+					.update(workflowExecutions)
 					.set({
 						completed_at: completedAt,
 						duration_ms: durationMs(startedAt, completedAt),
 						error: serializeError(normalized),
 						status: "failed",
 					})
-					.where(eq(workflowRuns.id, runId));
+					.where(eq(workflowExecutions.id, runId));
+				await this.appendLog({
+					executionId: runId,
+					level: "error",
+					logsJsonl: runLogger.toJSONL() || null,
+					message: `Workflow "${config.name}" failed`,
+					metadata: {
+						durationMs: durationMs(startedAt, completedAt),
+						error: serializeError(normalized),
+					},
+				});
 
 				throw normalized;
 			}

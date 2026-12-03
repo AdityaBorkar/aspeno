@@ -8,7 +8,7 @@
 		"packages/platform/src/server/auth/~config.ts",
 		"scripts/*.ts"
 	],
-	"publicPackages": ["@aspeno/platform", "@aspeno/console"],
+	"publicPackages": ["@aspeno/platform", "@aspeno/console", "@aspeno/foundation"],
 	"ignorePatterns": ["**/docs/**/*"],
 	"workspaces": {
 		"patterns": ["./packages/*"]
@@ -20,16 +20,6 @@
 		"complexity-crap": "off"
 	},
 	"overrides": [
-		{
-			// Comms subsystem: unit + templates wired via server/index.ts; deep barrels stay internal.
-			"files": ["packages/platform/src/server/comms/**"],
-			"rules": {
-				"unused-exports": "off",
-				"unused-types": "off",
-				"unused-files": "off",
-				"unused-class-members": "off"
-			}
-		},
 		{
 			// Placeholder client logger, kept for future wiring
 			"files": ["packages/platform/src/client/logs/logger.ts"],

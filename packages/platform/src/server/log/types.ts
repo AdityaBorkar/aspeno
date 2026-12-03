@@ -2,11 +2,6 @@ import type { JsonValue } from "#/server/types";
 
 export type LogLevel = "debug" | "info" | "warn" | "error" | "fatal";
 
-export interface LogConfig {
-	defaultLevel?: LogLevel;
-	serviceName?: string;
-}
-
 export interface LogEntry {
 	duration?: number;
 	error?: { name: string; message: string; stack?: string };
@@ -21,25 +16,6 @@ export interface LogEntry {
 	timestamp: Date;
 	traceId?: string;
 	userId?: string;
-}
-
-export interface LogQuery {
-	endTime?: Date;
-	level?: LogLevel;
-	limit?: number;
-	offset?: number;
-	search?: string;
-	service?: string;
-	startTime?: Date;
-	tenantId?: string;
-	traceId?: string;
-	userId?: string;
-}
-
-export interface LogStats {
-	byLevel: Record<LogLevel, number>;
-	errorRate: number;
-	total: number;
 }
 
 export interface ChildLogger {

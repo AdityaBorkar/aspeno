@@ -1,0 +1,48 @@
+---
+title: Access Control
+description: ACL resources and operations declared by the Foundation module.
+icon: IconShield
+---
+
+The Foundation module declares its ACL via `defineAcl()` merged by the platform from `prepare()`. Roles are not defined here — the developer defines role grants separately against these resources; every workflow declares its requirement via `.auth({ action, resource })` and the engine denies actors without the grant.
+
+## Resources & Operations
+
+```ts title="src/definitions/acl.ts"
+import { defineAcl } from "@aspeno/platform/server";
+
+export const acl = defineAcl({
+	ADDRESS: ["CREATE", "DELETE", "READ", "UPDATE"],
+	CONNECTION: ["CHECK", "CREATE", "DELETE", "READ", "ROTATE_CREDENTIAL", "UPDATE"],
+	CONTACT: ["CREATE", "DELETE", "READ", "UPDATE"],
+	ENTITY: ["CREATE", "DELETE", "READ", "UPDATE"],
+	LABEL: ["APPLY", "CREATE", "DELETE", "READ", "REMOVE", "UPDATE"],
+	ORG_BRANCH: ["CREATE", "READ", "UPDATE"],
+	PAYMENT_METHOD: ["ACTIVATE", "CREATE", "DEACTIVATE", "DELETE", "READ", "SET_PRIMARY", "UPDATE"],
+	SETTING: ["READ", "UPDATE"],
+	UNIT_OF_MEASURE: ["CREATE", "DELETE", "READ", "UPDATE"],
+});
+```
+
+| Resource          | Operations                                                                    |
+| ----------------- | ----------------------------------------------------------------------------- |
+| `ADDRESS`         | `CREATE`, `READ`, `UPDATE`, `DELETE`                                          |
+| `CONNECTION`      | `CHECK`, `CREATE`, `READ`, `UPDATE`, `DELETE`, `ROTATE_CREDENTIAL`            |
+| `CONTACT`         | `CREATE`, `READ`, `UPDATE`, `DELETE`                                          |
+| `ENTITY`          | `CREATE`, `READ`, `UPDATE`, `DELETE`                                          |
+| `LABEL`           | `APPLY`, `CREATE`, `READ`, `UPDATE`, `DELETE`, `REMOVE`                       |
+| `ORG_BRANCH`      | `CREATE`, `READ`, `UPDATE`                                                    |
+| `PAYMENT_METHOD`  | `ACTIVATE`, `CREATE`, `DEACTIVATE`, `READ`, `UPDATE`, `DELETE`, `SET_PRIMARY` |
+| `SETTING`         | `READ`, `UPDATE`                                                              |
+| `UNIT_OF_MEASURE` | `CREATE`, `READ`, `UPDATE`, `DELETE`                                          |
+
+## Wiring
+
+```ts title="src/definitions/index.ts"
+export const defs: ModuleDefs = {
+	auth: { acl },
+	db: { control_plane_schemas, tenant_schemas },
+};
+```
+
+Row-level enforcement is workflow-inline (e.g., `orgBranch` parent checks, label scope), not a DB policy — no RLS predicates are declared by this module. Sensitive operations (`rotateCredential`, `check`, `setPrimary`, `activate`/`deactivate`) should be restricted to privileged roles.

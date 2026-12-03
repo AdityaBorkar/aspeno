@@ -3,14 +3,11 @@ import type { AuthConfig } from "#/client/auth";
 import { setContext } from "#/client/context";
 import { LogsUnit } from "#/client/logs";
 import type { LogsConfig } from "#/client/logs";
-import { RpcUnit } from "#/client/rpc";
-import type { RpcConfig } from "#/client/rpc";
 import type { Module } from "#/client/types";
 
 export interface PlatformUnits {
 	auth: AuthUnit;
 	logs: LogsUnit;
-	rpc: RpcUnit;
 }
 
 export type UnitAccessors = {
@@ -34,7 +31,6 @@ export type PlatformInstance<TModules extends Module[]> = Platform<TModules> &
 export class Platform<TModules extends Module[]> implements UnitAccessors {
 	declare readonly auth: PlatformUnits["auth"];
 	declare readonly logs: PlatformUnits["logs"];
-	declare readonly rpc: PlatformUnits["rpc"];
 
 	private readonly modules: Record<string, Module>;
 	private readonly units: PlatformUnits;
@@ -43,15 +39,13 @@ export class Platform<TModules extends Module[]> implements UnitAccessors {
 		config: {
 			auth: AuthConfig;
 			logs: LogsConfig;
-			rpc: RpcConfig;
 		},
 		modules: TModules,
 	): PlatformInstance<TModules> {
 		const auth = new AuthUnit(config.auth);
 		const logs = new LogsUnit(config.logs);
-		const rpc = new RpcUnit(config.rpc);
 
-		const units = { auth, logs, rpc };
+		const units = { auth, logs };
 
 		const modulesRecord: Record<string, Module> = {};
 		for (const mod of modules) {
@@ -100,8 +94,7 @@ export class Platform<TModules extends Module[]> implements UnitAccessors {
 	run<TValue>(fn: () => TValue): TValue {
 		const auth = this.units.auth.client;
 		const { logs } = this.units;
-		const { rpc } = this.units;
-		setContext({ auth, logs, rpc });
+		setContext({ auth, logs });
 		return fn();
 	}
 }

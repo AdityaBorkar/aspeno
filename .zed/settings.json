@@ -13,30 +13,11 @@
 	],
 	"format_on_save": "on",
 	"formatter": [
-		{
-			"code_action": "source.fixAll"
-		},
-		{
-			"code_action": "source.fixAll.oxc"
-		},
-		{
-			"language_server": {
-				"name": "oxfmt"
-			}
-		}
+		{ "code_action": "source.fixAll" },
+		{ "code_action": "source.fixAll.oxc" },
+		{ "language_server": { "name": "oxfmt" } }
 	],
 	"lsp": {
-		"oxfmt": {
-			"binary": {
-				"arguments": ["./node_modules/.bin/oxfmt", "--lsp"],
-				"path": "bun"
-			},
-			"initialization_options": {
-				"settings": {
-					"run": "onSave"
-				}
-			}
-		},
 		"oxlint": {
 			"binary": {
 				"arguments": ["./node_modules/.bin/oxlint", "--lsp"],
@@ -47,12 +28,6 @@
 					"run": "onType",
 					"unusedDisableDirectives": "deny"
 				}
-			}
-		},
-		"tailwindcss-language-server": {
-			"binary": {
-				"arguments": ["./node_modules/.bin/tailwindcss-language-server", "--stdio"],
-				"path": "bun"
 			}
 		},
 		"typescript-ls": {

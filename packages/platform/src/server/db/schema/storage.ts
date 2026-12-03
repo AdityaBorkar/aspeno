@@ -10,7 +10,7 @@ import {
 	uniqueIndex,
 } from "drizzle-orm/pg-core";
 
-import { uuidv7 } from "#/server/db/schema/data-types";
+import { uuidv7 } from "#/server/db/schema/utils";
 
 export const fileMetadata = pgTable(
 	"file_metadata",

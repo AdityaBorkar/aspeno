@@ -31,7 +31,7 @@ program
 	.description("Launch Drizzle Kit Studio for database management")
 	.requiredOption("-c, --config <path>", "Path to the Aspen config file")
 	.option("-p, --port <port>", "Port for Drizzle Studio", "4983")
-	.option("-h, --host <host>", "Host for Drizzle Studio", "0.0.0.0")
+	.option("-h, --host <host>", "Host for Drizzle Studio")
 	.option(
 		"-t, --tenant <tenantId>",
 		"Tenant ID (isolated mode) — skips the interactive database prompt and launches Studio against that tenant's database",

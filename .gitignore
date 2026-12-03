@@ -8,8 +8,9 @@
 
 .env*
 *.env
-*.gen.ts
 *.tsbuildinfo
+
+# *.gen.ts # Currently exempted due to limited visibility to AI agents due to ignoring
 
 node_modules
 .DS_Store

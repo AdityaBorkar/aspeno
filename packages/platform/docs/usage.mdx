@@ -10,7 +10,7 @@ Create, prepare, run, and tear down a platform — end-to-end inside `p.run(tena
 ## Prerequisites
 
 - `DatabaseConfig` for `db` (control-plane DB)
-- `AuthConfig`, `KvStoreConfig`, `LogConfig`, `PubSubConfig`, `RpcConfig`, `StorageConfig`
+- `AuthConfig`, `KvStoreConfig`, `PubSubConfig`, `RpcConfig`, `StorageConfig`
 - Domain modules constructed via `Module.create(config)`
 
 ## Step 1: Create the Platform
@@ -30,7 +30,6 @@ const p = TenantPlatform.create(
   auth: authConfig,
   db: dbConfig,
   kvStore: kvConfig,
-  logs: logConfig,
   pubsub: pubsubConfig,
   rpc: rpcConfig,
   storage: storageConfig,

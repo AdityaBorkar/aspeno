@@ -1,0 +1,47 @@
+---
+title: Foundation
+description: Shared constants and polymorphic tenant reference-data module.
+icon: IconDatabase
+---
+
+The Foundation package holds the shared `as const` enums plus the Foundation module: polymorphic tenant master data (contacts, addresses, connections, entities, payment methods, units of measure, labels, org branches, settings).
+
+```ts
+import { Foundation, ORG_BRANCH_TYPE, type OrgBranchType } from "@aspeno/foundation";
+```
+
+## Documentation
+
+<Cards>
+	<Card
+		title="Overview"
+		href="/docs/foundation/overview"
+		description="Architecture, tenancy model, initialization, and config"
+	/>
+	<Card
+		title="Features"
+		href="/docs/foundation/features"
+		description="What you can do — feature overview in plain language"
+	/>
+	<Card
+		title="Workflows"
+		href="/docs/foundation/workflows"
+		description="Domain workflows and operations"
+	/>
+</Cards>
+
+## Reference
+
+<Cards>
+	<Card
+		title="Access Control"
+		href="/docs/foundation/access-control"
+		description="Resources and operations"
+	/>
+	<Card title="Events" href="/docs/foundation/events" description="Domain events and topics" />
+	<Card
+		title="Database Schema"
+		href="/docs/foundation/db-schemas"
+		description="Tenant tables and enums"
+	/>
+</Cards>

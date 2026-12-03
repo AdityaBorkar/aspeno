@@ -280,13 +280,20 @@ export class DatabaseUnit<_TSchemas extends SchemaMap = Record<string, never>> {
 	}
 
 	/**
-	 * Enforce `audit_trail` as append-only after every schema push (control-plane
-	 * and tenant DBs). The table owner keeps full rights, so GRANT/REVOKE alone
-	 * cannot stop an UPDATE/DELETE — the trigger aborts them for every role,
-	 * while the REVOKE/GRANT lines harden deployments that connect through a
-	 * dedicated least-privilege application role (INSERT + SELECT only).
+	 * Enforce `audit_trail` as append-only after every schema push. The table
+	 * now lives in the foundation module's tenant schemas, so control-plane
+	 * DBs (and tenants without foundation) skip enforcement. The table owner
+	 * keeps full rights, so GRANT/REVOKE alone cannot stop an UPDATE/DELETE —
+	 * the trigger aborts them for every role, while the REVOKE/GRANT lines
+	 * harden deployments that connect through a dedicated least-privilege
+	 * application role (INSERT + SELECT only).
 	 */
 	protected async applyAuditTrailAppendOnly(db: DrizzleDB): Promise<void> {
+		const exists = await db.execute(sql.raw(`SELECT to_regclass('public.audit_trail') AS oid`));
+		const oid = (exists.rows as { oid: string | null }[])[0]?.oid;
+		if (!oid) {
+			return;
+		}
 		await db.execute(
 			sql.raw(`CREATE OR REPLACE FUNCTION prevent_audit_trail_modification() RETURNS trigger AS $$
 BEGIN

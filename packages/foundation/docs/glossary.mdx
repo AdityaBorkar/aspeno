@@ -1,0 +1,19 @@
+---
+title: Glossary
+description: Canonical vocabulary used by the Foundation module.
+icon: IconBook
+---
+
+One word per concept. The code follows these meanings everywhere; docs do too.
+
+| Term | Meaning | Code |
+| ---- | ------- | ---- |
+| Entity | A business party: customer, vendor, hospital, insurer, or other `master_entity` row | `entities.*` workflows |
+| Contact | A person linked to an owner (`entityType` + `entityId`), or a global address-book entry when both are null | `contacts.*` workflows |
+| Address | A postal address owned by an `entityType` + `entityId` pair | `addresses.*` workflows |
+| Connection | An integration connection to an external API; credentials live in the platform `kvStore`, never in the row | `connections.*` workflows |
+| Org branch | A site in the organization tree (headquarters, office, store); billing/location pointers reference shared address/contact rows | `orgBranches.*` workflows |
+| Label | A named tag, global or scoped (`scopeType` + `scopeId`); applied to records via the entity-label join | `labels.*` workflows |
+| Unit of measure | A convertible quantity unit in a category with one base unit; published before use, retired instead of deleted | `unitsOfMeasure.*` workflows |
+| Payment method | A money-in/out instrument (bank account, card, UPI, cheque, IMPS) owned by an `entityType` + `entityId` pair | `paymentMethods.*` workflows |
+| Setting | A key-value preference; `org.*` keys are tenant-wide, other keys are per-user | `settings.*` workflows, `SETTING_KEYS` |

@@ -14,7 +14,7 @@ interface StoredOtp {
 /**
  * Short-lived in-process store for verification OTPs, keyed by a tokenRef.
  * The OTP is never placed on a pubsub queue; only the tokenRef is published so
- * the comms consumer can fetch the value at render time and never persist it.
+ * a consumer can fetch the value at render time and never persist it.
  *
  * Entries are reclaimed by {@link sweepExpired} on write (and by {@link getOtp}
  * when the requested token has expired). Without the sweep, OTPs that are never

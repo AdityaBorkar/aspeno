@@ -6,10 +6,8 @@ import type {
 	TenantProvisioningResult,
 } from "#/server/db";
 import type { KvStoreConfig, KvStoreUnit } from "#/server/kv-store";
-import type { LogConfig, LogUnit } from "#/server/log";
 import type { TenantPlatformInstance } from "#/server/platform";
 import type { PubSubConfig, PubSubUnit } from "#/server/pubsub";
-import type { RpcConfig, RpcUnit } from "#/server/rpc";
 import type {
 	FileObject,
 	FileUploadInput,
@@ -32,22 +30,14 @@ export type {
 	UnitAccessors,
 } from "#/server/types";
 export type { Module, ModuleInfra, TenantResolver, Unit } from "#/server/types";
-export type { AuditUnit } from "#/server/audit";
 export type { AclDeclaration, RoleGrants } from "#/server/auth";
 export { defineAcl, defineRoles } from "#/server/auth";
 export * from "#/server/db/schema";
-export { CommsUnit } from "#/server/comms/unit";
-export type { CommsUnitConfig, CommsUnitDeps } from "#/server/comms/unit";
-export {
-	defineCommsTemplates,
-	getRegisteredTemplates,
-	registerTemplates as registerCommsTemplates,
-	syncTemplates as syncCommsTemplates,
-} from "#/server/comms/templates";
-export type { CommsTemplateDefinition, CommsTemplateSyncResult } from "#/server/comms/templates";
 export { getContext, isGlobalTenantId } from "#/server/utils";
 export type { Context, ContextOverrides } from "#/server/utils";
-export { generateUuidv7, uuidv7 } from "#/server/db/schema/data-types";
+export { RunLogger, toJSONL } from "#/server/log";
+export type { ChildLogger, LogEntry, LogLevel, RunLoggerOptions } from "#/server/log";
+export { uuidv7 } from "#/server/db/schema/utils";
 export type {
 	AuthConfig,
 	AuthUnit,
@@ -57,12 +47,8 @@ export type {
 	TenantProvisioningResult,
 	KvStoreConfig,
 	KvStoreUnit,
-	LogConfig,
-	LogUnit,
 	PubSubConfig,
 	PubSubUnit,
-	RpcConfig,
-	RpcUnit,
 	SignedPutUrlOptions,
 	SignedUrlOptions,
 	FileObject,

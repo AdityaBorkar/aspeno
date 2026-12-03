@@ -1,0 +1,60 @@
+---
+title: Events
+description: Domain events published by the Foundation module.
+icon: IconBell
+---
+
+The Foundation module does not keep a static event catalog. Every mutating
+workflow announces itself through `ctx.notify()`, which derives the topic
+from the entity and action (`address.created`-style, lowercase) and
+delivers one structured envelope plus one audit entry.
+
+## Envelope
+
+Every event carries the same auto-filled fields alongside the payload:
+
+| Field        | Source                                     |
+| ------------ | ------------------------------------------ |
+| `id`         | Generated per notification                 |
+| `timestamp`  | ISO time of the notification               |
+| `tenantId`   | Ambient tenant                             |
+| `actorId`    | Acting user (`"system"` when actor-less)   |
+| `workflowId` | Owning workflow run id                     |
+| `status`     | Entity status when the payload carries one |
+| `action`     | `CREATED`, `UPDATED`, or `DELETED`         |
+| `entityType` | Upper-snake entity, e.g. `ADDRESS`         |
+| `entityId`   | Subject id                                 |
+| `prevData`   | State before the mutation (`null` on create) |
+| `newData`    | State after the mutation (`null` on delete) |
+| `diffData`   | Field diff (auto-computed unless supplied) |
+
+## Topics
+
+| Topic                     | Trigger                                  |
+| ------------------------- | ---------------------------------------- |
+| `address.created`         | `addresses.create`                       |
+| `address.updated`         | `addresses.update`                       |
+| `address.deleted`         | `addresses.delete`                       |
+| `contact.created`         | `contacts.create`                        |
+| `contact.updated`         | `contacts.update`, `contacts.remove`     |
+| `contact.deleted`         | `contacts.delete`                        |
+| `connection.created`      | `connections.create`                     |
+| `connection.updated`      | `connections.update`, `connections.check`, `connections.rotateCredential` |
+| `connection.deleted`      | `connections.delete`                     |
+| `entity.created`          | `entities.create`                        |
+| `entity.updated`          | `entities.update`                        |
+| `entity.deleted`          | `entities.delete`                        |
+| `label.created`           | `labels.create`, `labels.apply`          |
+| `label.updated`           | `labels.update`                          |
+| `label.deleted`           | `labels.delete`, `labels.remove`         |
+| `org_branch.created`      | `orgBranches.create`                     |
+| `org_branch.updated`      | `orgBranches.update`                     |
+| `unit_of_measure.created` | `unitsOfMeasure.create`, `unitsOfMeasure.seed` |
+| `unit_of_measure.updated` | `unitsOfMeasure.update`, `unitsOfMeasure.publish`, `unitsOfMeasure.retire`, `unitsOfMeasure.setDefault` |
+| `unit_of_measure.deleted` | `unitsOfMeasure.delete`                  |
+| `payment_method.created`  | `paymentMethods.create`                  |
+| `payment_method.updated`  | `paymentMethods.update`, `paymentMethods.activate`, `paymentMethods.deactivate`, `paymentMethods.setPrimary` |
+| `payment_method.deleted`  | `paymentMethods.delete`                  |
+| `setting.updated`         | `settings.set`                           |
+
+Reads (`get`, `list`, `tree`, `versions`, `convert`) publish nothing.

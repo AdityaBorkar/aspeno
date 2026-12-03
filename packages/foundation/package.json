@@ -1,0 +1,40 @@
+{
+  "name": "@aspeno/foundation",
+  "version": "0.1.0",
+  "files": [
+    "./docs",
+    "package.json",
+    "./src"
+  ],
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "bun run ../../scripts/build.ts",
+    "publish": "bun run build && bun publish"
+  },
+  "dependencies": {
+    "@aspeno/platform": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:"
+  },
+  "build": {
+    "exports": {
+      ".": {
+        "path": "./src/index.ts",
+        "target": "node"
+      }
+    },
+    "files": [
+      "./docs",
+      "package.json"
+    ]
+  }
+}

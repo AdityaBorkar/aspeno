@@ -1,0 +1,11 @@
+{
+	"compilerOptions": {
+		"declarationDir": "../../.local/types/foundation",
+		"paths": {
+			"#/*": ["./src/*"]
+		}
+	},
+	"extends": "../../tsconfig.json",
+	"include": ["src/**/*.ts", "src/**/*.tsx"],
+	"references": [{ "path": "../platform" }]
+}

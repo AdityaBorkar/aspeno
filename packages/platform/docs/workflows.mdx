@@ -4,7 +4,7 @@ description: Durable, step-based workflow builder provided by the platform serve
 icon: IconGitBranch
 ---
 
-The platform provides a `Workflow` builder for durable, step-based workflows on the server. Define steps with `WorkflowStep`, then call them via `ctx.step.run()` inside `Workflow.name()`. Runs and steps persist to `workflow_runs` (steps are child rows with `parent_id` pointing at the owning run).
+The platform provides a `Workflow` builder for durable, step-based workflows on the server. Define steps with `WorkflowStep`, then call them via `ctx.step.run()` inside `Workflow.name()`. Runs and steps persist to `workflow_executions` (steps are child rows with `parent_id` pointing at the owning run); lifecycle events append to `workflow_logs`.
 
 ## Defining Workflows
 
@@ -125,10 +125,11 @@ Workflows and steps are owned by `DatabaseUnit` and written via `WorkflowEngine`
 
 ```ts
 // tables owned by DatabaseUnit.getSchemas()
-workflowRuns; // { id, parent_id, workflow_name, step_name, status, attempt, tenant_id, input, output, error, started_at, completed_at, duration_ms }
+workflowExecutions; // { id, parent_id, workflow_name, step_name, status, attempt, tenant_id, input, output, error, started_at, completed_at, duration_ms }
+workflowLogs; // { id, execution_id, step_name, level, message, metadata, logs_jsonl, tenant_id, created_at } — append-only
 ```
 
-Top-level runs have `parent_id IS NULL` and `step_name IS NULL`; steps are child rows with `parent_id` set and `workflow_name` mirroring the step name. `tenant_id` is NULL for control-plane (`$global`) actions.
+Top-level runs have `parent_id IS NULL` and `step_name IS NULL`; steps are child rows with `parent_id` set and `workflow_name` mirroring the step name. `tenant_id` is NULL for control-plane (`$global`) actions. Each lifecycle transition (run/step started, completed, retried, failed) also appends a row to `workflow_logs` (`execution_id` points at the owning run id, `step_name` is NULL for run-level events). The run's terminal row (completed/failed) carries the `ctx.log` entries collected during the run as `logs_jsonl` (one JSON object per line; NULL when the run logged nothing).
 
 `WorkflowRunStatus = WorkflowStepStatus = "pending" | "running" | "completed" | "failed" | "skipped"`.
 

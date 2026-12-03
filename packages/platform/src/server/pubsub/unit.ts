@@ -1,13 +1,10 @@
 import { PgBoss } from "pg-boss";
 import type { WorkHandler } from "pg-boss";
 
-import type { AuditUnit } from "#/server/audit";
 import type { AuthUnit } from "#/server/auth";
-import type { CommsUnit } from "#/server/comms/unit";
 import type { DatabaseUnit } from "#/server/db";
 import type { DatabaseConfig } from "#/server/db/types";
 import type { KvStoreUnit } from "#/server/kv-store";
-import type { LogUnit } from "#/server/log";
 import type { StorageUnit } from "#/server/storage";
 import { context, isGlobalTenantId } from "#/server/utils";
 import type {
@@ -23,10 +20,7 @@ export class PubSubUnit {
 
 	private readonly dbUnit: DatabaseUnit<any>;
 	private authInstance: AuthUnit | null = null;
-	private commsInstance: CommsUnit | null = null;
-	private readonly auditInstance: AuditUnit;
 	private readonly kvStoreInstance: KvStoreUnit;
-	private readonly logInstance: LogUnit;
 	private readonly storageInstance: StorageUnit;
 	private readonly monitorIntervalSeconds: number;
 
@@ -38,34 +32,24 @@ export class PubSubUnit {
 	constructor(
 		config: PubSubConfig,
 		{
-			audit,
 			db,
 			kvStore,
-			log,
 			storage,
 		}: {
-			audit: AuditUnit;
 			db: DatabaseUnit<any>;
 			kvStore: KvStoreUnit;
-			log: LogUnit;
 			storage: StorageUnit;
 		},
 	) {
 		this.dbUnit = db;
-		this.auditInstance = audit;
 		this.kvStoreInstance = kvStore;
 		this.storageInstance = storage;
 		this.monitorIntervalSeconds = config.monitorIntervalSeconds ?? 30;
 		this.boss = this.createBoss(db.config);
-		this.logInstance = log;
 	}
 
 	setAuth(auth: AuthUnit): void {
 		this.authInstance = auth;
-	}
-
-	setComms(comms: CommsUnit): void {
-		this.commsInstance = comms;
 	}
 
 	async $prepareInfra(): Promise<void> {
@@ -248,12 +232,6 @@ export class PubSubUnit {
 				"PubSubUnit is not initialized with auth; call setAuth() before subscribing.",
 			);
 		}
-		const comms = this.commsInstance;
-		if (!comms) {
-			throw new Error(
-				"PubSubUnit is not initialized with comms; call setComms() before subscribing.",
-			);
-		}
 		const workHandler: WorkHandler<object> = async (jobs) => {
 			for (const job of jobs) {
 				const handlerDb =
@@ -263,13 +241,10 @@ export class PubSubUnit {
 
 				await context.run(
 					{
-						audit: this.auditInstance,
 						auth,
-						comms,
 						db: handlerDb,
 						dbUnit: this.dbUnit,
 						kvStore: this.kvStoreInstance,
-						log: this.logInstance,
 						pubsub: this,
 						storage: this.storageInstance,
 						tenantId,

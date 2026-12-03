@@ -1,17 +1,14 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import type { AuditUnit } from "#/server/audit";
 import type { AuthUnit } from "#/server/auth";
-import type { CommsUnit } from "#/server/comms/unit";
 import type { DatabaseUnit, DrizzleDB } from "#/server/db";
 import type { KvStoreUnit } from "#/server/kv-store";
-import type { LogUnit } from "#/server/log";
 import type { PubSubUnit } from "#/server/pubsub";
 import type { StorageUnit } from "#/server/storage";
 
 /**
  * The execution surface exposed to `getContext()` callers. The core units
- * (`dbUnit`, `kvStore`, `comms`, `audit`, `auth`, `pubsub`, `log`, `storage`)
+ * (`dbUnit`, `kvStore`, `auth`, `pubsub`, `storage`)
  * are strictly defined — they are always populated by the platform when a
  * context scope is entered. `db` stays as the tenant-resolved query handle
  * (same instance as `dbUnit.db`); new code should prefer `dbUnit`.
@@ -22,11 +19,8 @@ export interface Context {
 	db: DrizzleDB;
 	dbUnit: DatabaseUnit<any>;
 	kvStore: KvStoreUnit;
-	comms: CommsUnit;
-	audit: AuditUnit;
 	auth: AuthUnit;
 	pubsub: PubSubUnit;
-	log: LogUnit;
 	storage: StorageUnit;
 	actorId?: string;
 	tenantId?: string;
@@ -44,13 +38,10 @@ export const context = new AsyncLocalStorage<Context>();
  */
 export interface ContextOverrides {
 	actorId?: string;
-	audit?: AuditUnit;
 	auth?: AuthUnit;
-	comms?: CommsUnit;
 	db?: DrizzleDB;
 	dbUnit?: DatabaseUnit<any>;
 	kvStore?: KvStoreUnit;
-	log?: LogUnit;
 	pubsub?: PubSubUnit;
 	storage?: StorageUnit;
 	requestId?: string;
@@ -62,17 +53,7 @@ export interface ContextOverrides {
  * Required units resolved by `getContext()`. Single list so adding a unit
  * touches one place instead of the resolve/check/return sites below.
  */
-const REQUIRED_UNIT_KEYS = [
-	"audit",
-	"auth",
-	"comms",
-	"db",
-	"dbUnit",
-	"kvStore",
-	"log",
-	"pubsub",
-	"storage",
-] as const;
+const REQUIRED_UNIT_KEYS = ["auth", "db", "dbUnit", "kvStore", "pubsub", "storage"] as const;
 
 type RequiredUnitKey = (typeof REQUIRED_UNIT_KEYS)[number];
 
@@ -108,7 +89,7 @@ export function getContext(overrides?: ContextOverrides): Context {
 	const missing = REQUIRED_UNIT_KEYS.filter((key) => !resolved[key]);
 	if (missing.length > 0) {
 		throw new Error(
-			"Incomplete execution context; provide audit, auth, comms, db, dbUnit, kvStore, log, pubsub, and storage in overrides or call inside Platform.run().",
+			"Incomplete execution context; provide auth, db, dbUnit, kvStore, pubsub, and storage in overrides or call inside Platform.run().",
 		);
 	}
 	return {

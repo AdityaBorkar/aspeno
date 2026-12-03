@@ -33,24 +33,25 @@ export interface Module {
 
 ## The Eight Server Units
 
-All eight are constructed inside `TenantPlatform.createCore()`. `audit` takes no config — it is always present:
+All seven are constructed inside `TenantPlatform.createCore()`. `audit` takes no config — it is always present:
 
-| Key       | Unit class     | `$name`     | Depends on                   | Purpose                                       |
-| --------- | -------------- | ----------- | ---------------------------- | --------------------------------------------- |
-| `db`      | `DatabaseUnit` | `"db"`      | —                            | built-in Postgres pool + Drizzle ORM, tenancy state |
-| `audit`   | `AuditUnit`    | `"audit"`   | `{ db }`                     | Field-level audit log                         |
-| `logs`    | `LogUnit`      | `"logs"`    | `{ db }`                     | Structured logging                            |
-| `pubsub`  | `PubSubUnit`   | `"pubsub"`  | `{ audit, db, log }`         | Pub/sub + schedules                           |
-| `auth`    | `AuthUnit`     | `"auth"`    | `{ db, pubsub }`             | better-auth + ACL                             |
-| `storage` | `StorageUnit`  | `"storage"` | `{ db }`                     | S3 file storage                               |
-| `rpc`     | `RpcUnit`      | `"rpc"`     | `{ auth, db, logs, pubsub }` | oRPC router                                   |
-| `kvStore` | `KvStoreUnit`  | `"kvStore"` | `{ db }`                     | Key-value cache                               |
+| Key       | Unit class     | `$name`     | Depends on               | Purpose                                       |
+| --------- | -------------- | ----------- | ------------------------ | --------------------------------------------- |
+| `db`      | `DatabaseUnit` | `"db"`      | —                        | built-in Postgres pool + Drizzle ORM, tenancy state |
+| `audit`   | `AuditUnit`    | `"audit"`   | `{ db }`                 | Field-level audit log                         |
+| `pubsub`  | `PubSubUnit`   | `"pubsub"`  | `{ audit, db }`          | Pub/sub + schedules                           |
+| `auth`    | `AuthUnit`     | `"auth"`    | `{ db, pubsub }`         | better-auth + ACL                             |
+| `storage` | `StorageUnit`  | `"storage"` | `{ db }`                 | S3 file storage                               |
+| `rpc`     | `RpcUnit`      | `"rpc"`     | `{ auth, db, pubsub }`   | oRPC router                                   |
+| `kvStore` | `KvStoreUnit`  | `"kvStore"` | `{ db }`                 | Key-value cache                               |
+
+Logging is internal: the workflow engine buffers `ctx.log` entries per run and saves them as JSONL in `workflow_logs` (see [Logs](/docs/platform/units/logs)).
 
 <Callout type="info">
  Each unit has a reference page under **Units**: [Database](/docs/platform/units/database),
  [Auth](/docs/platform/units/auth), [PubSub](/docs/platform/units/pubsub),
  [Storage](/docs/platform/units/storage), [KV Store](/docs/platform/units/kv-store),
- [Logs](/docs/platform/units/logs), [RPC](/docs/platform/units/rpc),
+ [RPC](/docs/platform/units/rpc),
  [Audit](/docs/platform/units/audit).
 </Callout>
 
@@ -60,9 +61,7 @@ All eight are constructed inside `TenantPlatform.createCore()`. `audit` takes no
 flowchart TB
   DB[(db)]
   DB --> Audit[audit]
-  DB --> Logs[logs]
   Audit --> PubSub[pubsub]
-  Logs --> PubSub
   DB --> PubSub
   DB --> Auth[auth]
   PubSub --> Auth
@@ -70,7 +69,6 @@ flowchart TB
   DB --> KvStore[kvStore]
   DB --> Rpc[rpc]
   Auth --> Rpc
-  Logs --> Rpc
   PubSub --> Rpc
 ```
 
@@ -95,7 +93,6 @@ const p = TenantPlatform.create(
   {
     db: { host, port, user, password, database },
     auth: { baseURL, secret },
-    logs: { defaultLevel: "info", serviceName: "my-app" },
     pubsub: {},
     storage: { bucket, prefix, provider: { ... } },
     rpc: { prefix: "/api/rpc" },

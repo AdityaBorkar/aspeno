@@ -23,7 +23,7 @@ The platform is organized around three concepts: **units** (infrastructure), **m
 }
 ```
 
-No bare `"."` entry — import via subpaths. `./server/db-schemas` re-exports the platform's Drizzle schemas (`audit_trail`, `workflow_runs`, etc.) for external tooling.
+No bare `"."` entry — import via subpaths. `./server/db-schemas` re-exports the platform's Drizzle schemas (`audit_trail`, `workflow_executions`, `workflow_logs`, etc.) for external tooling.
 
 ### Server (`@aspeno/platform/server`)
 
@@ -57,7 +57,6 @@ Exports a single `Platform` class (browser-side, 3 units: `auth`, `logs`, `rpc` 
 type CommonConfig = {
  auth: AuthConfig;
  kvStore: KvStoreConfig;
- logs: LogConfig;
  pubsub: PubSubConfig;
  rpc: RpcConfig;
  storage: StorageConfig;
@@ -72,7 +71,7 @@ type CommonConfig = {
 ```mermaid
 flowchart TB
   Create["TenantPlatform.create(config, modules: Module[])"] --> Core["createCore(db, CommonConfig, modules)"]
-  Core --> Units["instantiate 8 units\nlogs → audit → pubsub → auth\nstorage → kvStore → rpc\n(db passed in; pubsub.setAuth(auth))"]
+  Core --> Units["instantiate 7 units\naudit → pubsub → auth\nstorage → kvStore → rpc\n(db passed in; pubsub.setAuth(auth))"]
   Units --> Validate["validate module $dependencies"]
   Validate --> Init["mod.$initialize(units)"]
   Init --> Proxy["return Proxy-wrapped instance"]
@@ -136,21 +135,18 @@ Aggregate — not per-item logging. Modules are cleaned before units.
 flowchart TB
   DB[(DatabaseUnit)]
   DB --> Audit[AuditUnit]
-  DB --> Logs[LogUnit]
   DB --> PubSub[PubSubUnit]
   Audit --> PubSub
-  Logs --> PubSub
   DB --> Auth[AuthUnit]
   PubSub --> Auth
   DB --> Storage[StorageUnit]
   DB --> KvStore[KvStoreUnit]
   Auth --> Rpc[RpcUnit]
   DB --> Rpc
-  Logs --> Rpc
   PubSub --> Rpc
 ```
 
-`DatabaseUnit` is the root; `RpcUnit` is the most connected (4 deps).
+`DatabaseUnit` is the root; `RpcUnit` is the most connected (3 deps).
 
 ## Diagnostics
 

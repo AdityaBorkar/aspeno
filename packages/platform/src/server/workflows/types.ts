@@ -1,9 +1,7 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { PostgresDatabase } from "drizzle-orm/postgres";
 
-import type { AuditUnit } from "#/server/audit";
 import type { AuthUnit } from "#/server/auth";
-import type { CommsUnit } from "#/server/comms/unit";
 import type { DatabaseUnit } from "#/server/db";
 import type { KvStoreUnit } from "#/server/kv-store";
 import type { ChildLogger } from "#/server/log";
@@ -106,9 +104,7 @@ export interface StepRunner<TSchemasOrDefs = SchemaMap> {
 
 export interface WorkflowContext<TSchemasOrDefs = Record<string, never>> {
 	actorId?: string;
-	audit: AuditUnit;
 	auth: AuthUnit;
-	comms: CommsUnit;
 	config: Record<string, JsonValue>;
 	/**
 	 * @deprecated Use `dbUnit.db` (tenant queries) or `dbUnit.controlPlaneDb`.
@@ -118,7 +114,7 @@ export interface WorkflowContext<TSchemasOrDefs = Record<string, never>> {
 	dbUnit: DatabaseUnit<ResolveWorkflowSchemas<TSchemasOrDefs>>;
 	kvStore: KvStoreUnit;
 	log: ChildLogger;
-	/** Unified audit + pubsub notification; auto-fills id, timestamp, tenantId, actorId, workflowId, status. */
+	/** Pubsub notification; auto-fills id, timestamp, tenantId, actorId, workflowId, status. */
 	notify: (input: NotifyInput) => Promise<void>;
 	pubsub: PubSubUnit;
 	runId: string;
@@ -253,10 +249,10 @@ export interface RunWorkflowOptions extends StepOptions {
 	stepName?: string;
 }
 
-/** CRUD-style action for `ctx.notify()`. Maps to audit crud actions. */
+/** CRUD-style action for `ctx.notify()`. */
 export type NotifyAction = "CREATED" | "UPDATED" | "DELETED";
 
-/** Unified audit + event payload for `ctx.notify()`. */
+/** Pubsub event payload for `ctx.notify()`. */
 export interface NotifyInput {
 	action: NotifyAction;
 	diffData?: unknown;

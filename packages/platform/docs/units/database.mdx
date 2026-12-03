@@ -40,7 +40,7 @@ p.db.pool; // built-in Postgres Pool
 
 ### Schema push
 
-Merged module schemas are pushed to the control-plane DB; `getSchemas()` returns platform core schemas (`user`, `session`, `account`, `verification`, `logs`, `file_metadata`, `kv_store`, `audit_trail`, `workflow_runs`).
+Merged module schemas are pushed to the control-plane DB; `getSchemas()` returns platform core schemas (`user`, `session`, `account`, `verification`, `file_metadata`, `kv_store`, `audit_trail`, `workflow_executions`, `workflow_logs`).
 
 ```ts
 await p.db.$prepareInfra(controlPlaneSchemas, tenantSchemas);

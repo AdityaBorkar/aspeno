@@ -1,0 +1,9 @@
+{
+	"compilerOptions": {
+		"declarationDir": "../../.local/types/console",
+		"paths": {
+			"#/*": ["./src/*"]
+		}
+	},
+	"extends": "../../tsconfig.json"
+}

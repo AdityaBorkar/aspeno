@@ -1,0 +1,145 @@
+---
+title: Workflows
+description: Workflows exposed by the Console Plane module.
+icon: IconListCheck
+---
+
+The Console Plane exposes `organizations`, `users`, `contractors`, and `storage` via `p.console` (`$name = "console"`).
+
+Workflows validate with Zod; `create` takes a single input object, `update` takes `{ id, patch }` where `undefined` leaves the column untouched. Every workflow declares its ACL via `.auth({ action, resource })` — the engine denies actors without the grant (`ForbiddenError`) before the run starts. Mutations announce themselves with a single `ctx.notify()` (audit entry + event); reads are quiet. Workflows reuse each other inline via `ctx.runWorkflow()`, which executes the child as a persisted step of the current run instead of a nested run.
+
+## Features
+
+### Organizations
+
+Provisioning, CRUD, lifecycle status, contractor assignment, and logos. One
+surface owns both the better-auth organization and its `managed_organization`
+companion row.
+
+```ts
+// Provision (creates the org, its isolated database + bucket, and the companion)
+await p.console.organizations.create({
+ name: "Acme",
+ slug: "acme",
+ plan: "pro",
+ contractorId: "user-1",
+ logo: "logos/organization/<id>/logo.png",
+ userId: "owner-1",
+});
+
+// Reads
+const org = await p.console.organizations.get({ id: orgId });
+const orgs = await p.console.organizations.list({
+ filters: { status: "active", plan, contractorId, search, limit: 50, offset: 0 },
+});
+const contractorOrganizations = await p.console.organizations.listByContractor({
+ contractorId: "user-1",
+ limit: 50,
+ offset: 0,
+});
+
+// Public reads (no session required; login page, organization picker)
+// `logo` fields below are Storage keys; resolve display URLs via getLogoUrl.
+const branding = await p.console.organizations.getBySlug({ slug: "acme" });
+const picker = await p.console.organizations.listBranding({ limit: 50, offset: 0 });
+const database = await p.console.organizations.resolveDatabase({ slug: "acme" });
+
+// Update anything: profile, plan, branding, contractor, lifecycle status
+await p.console.organizations.update({
+ id: orgId,
+ patch: { name: "Acme Central", plan: "scale", status: "suspended", suspendedReason: "unpaid" },
+});
+
+// Contractor assignment is add/remove shorthand; remove clears the link
+await p.console.organizations.addContractor({ id: orgId, contractorId: "user-2" });
+await p.console.organizations.removeContractor({ id: orgId });
+
+// Delete removes memberships, the companion, and the organization row.
+// The isolated tenant database and bucket are kept — remove them manually.
+await p.console.organizations.delete({ id: orgId });
+```
+
+### Logos (Storage-backed)
+
+Logo bytes always go through the Storage unit (`logos/organization/<id>/<file>`, images only, max 2 MB). The database stores only the logical key on `organization.logo`. `update`/`create` accept only Storage keys — upload first, then attach.
+
+```ts
+// Server-side upload (bytes in workflow, Storage upload + DB reference in one call)
+await p.console.organizations.logos.upload({
+ id: orgId,
+ fileName: "logo.png",
+ contentType: "image/png",
+ body: buffer,
+});
+
+// Direct-to-Storage upload (client PUTs bytes, then attaches the key)
+const { key, uploadUrl } = await p.console.organizations.logos.issueUploadUrl({
+ id: orgId,
+ fileName: "logo.png",
+ contentType: "image/png",
+});
+await fetch(uploadUrl, { method: "PUT", body: buffer, headers: { "Content-Type": "image/png" } });
+await p.console.organizations.logos.attach({ id: orgId, storageKey: key });
+
+// Display + removal
+const { url } = await p.console.organizations.logos.getUrl({ id: orgId });
+await p.console.organizations.logos.remove({ id: orgId });
+```
+
+### Users
+
+Users plus their organization memberships (`user.listOrganizations`).
+
+```ts
+await p.console.users.create({
+ email: "admin@aspeno.com",
+ name: "Admin",
+ password: "secret",
+});
+const users = await p.console.users.list({ filters: { limit: 50, offset: 0 } });
+const user = await p.console.users.get({ id: userId });
+await p.console.users.update({ id: userId, patch: { name } });
+await p.console.users.delete({ id: userId }); // also removes memberships
+const mine = await p.console.users.listOrganizations({ userId, limit: 50, offset: 0 });
+```
+
+### Organization members
+
+Members are users joined to an organization (`admin` or `member` role);
+membership calls are org-scoped under `organizations.members`.
+
+```ts
+await p.console.organizations.members.add({ organizationId, userId }); // existing user
+await p.console.organizations.members.add({
+ organizationId,
+ email: "field@acme.com",
+ name: "Field",
+ password: "secret",
+ role: "member",
+}); // or create-and-add in one call
+const members = await p.console.organizations.members.list({
+ filters: { organizationId, limit: 50, offset: 0 },
+});
+const member = await p.console.organizations.members.get({ organizationId, userId });
+await p.console.organizations.members.update({ organizationId, userId, role: "admin" });
+await p.console.organizations.members.remove({ organizationId, userId }); // keeps the auth user
+```
+
+### Contractors
+
+Contact profiles for implementation partners (name, email, company, phone, notes). Contractors never log in — CRUD runs against the `contractor` table, never auth users.
+
+```ts
+const contractor = await p.console.contractors.create({
+ name: "Acme Integrators",
+ email: "ops@acme.com",
+ company: "Acme Inc.",
+ phone: "+1 555-0100",
+});
+const contractors = await p.console.contractors.list({ filters: { limit: 50, offset: 0 } });
+const one = await p.console.contractors.get({ id: contractorId });
+await p.console.contractors.update({ id: contractorId, patch: { phone: "+1 555-0101" } });
+await p.console.contractors.delete({ id: contractorId }); // keeps organizations, clears the link
+```
+
+Links: [Events](/docs/console/events) · [DB Schemas](/docs/console/db-schemas)

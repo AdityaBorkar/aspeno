@@ -1,0 +1,137 @@
+---
+title: Workflows
+description: Durable, step-based workflow builder provided by the platform server package.
+icon: IconGitBranch
+---
+
+The platform provides a `Workflow` builder for durable, step-based workflows on the server. Define steps with `WorkflowStep`, then call them via `ctx.step.run()` inside `Workflow.name()`. Runs and steps persist to `workflow_runs` (steps are child rows with `parent_id` pointing at the owning run).
+
+## Defining Workflows
+
+Register a workflow with `Workflow.name()` — optionally with Zod `input` validation — then `handler(input, ctx)`.
+
+```ts
+import { Workflow, WorkflowStep } from "@aspeno/platform/server";
+import { z } from "zod";
+
+const MyInput = z.object({ id: z.string() });
+
+const myWorkflow = Workflow.name("my-workflow")
+ .input(MyInput)
+ .handler(async (input, ctx) => {
+  const row = await ctx.step.run(fetchStep, { id: input.id });
+  const count = await ctx.step.run("count", async () => 42);
+  await ctx.step.sleep(5_000);
+  return row;
+ });
+
+await myWorkflow.run({ id: "123" }, { actorId: "user-1" }); // inside or outside run()
+```
+
+`ctx` provides `{ actorId, audit, auth, config, db, log, notify, pubsub, runId, runWorkflow, step }`. `RunOptions` overrides ambient context; if omitted, `getContext()` supplies `audit`, `auth`, `db`, `log`, `pubsub`.
+
+## Authorization
+
+Declare the ACL a workflow needs with `.auth()` — before the run starts, the engine asks the platform `AuthUnit` whether the actor holds it. Denied actors get a `ForbiddenError` and no run row is recorded. Actor-less runs (schedules, pubsub handlers, system work) run as the platform itself and bypass the check. ACL resources and actions are always UPPERCASE.
+
+```ts
+const createTenant = Workflow.name("tenant.create")
+ .input(ProvisionTenantSchema)
+ .auth({ action: "CREATE", resource: "TENANT" })
+ .handler(async (input, ctx) => {
+  // ...
+ });
+
+// Several permissions at once: the actor must hold every listed one (AND).
+const sensitive = Workflow.name("tenant.rotate")
+ .input(RotateSchema)
+ .auth([
+  { action: "READ", resource: "TENANT" },
+  { action: "UPDATE", resource: "TENANT" },
+ ])
+ .handler(async (input, ctx) => {
+  // ...
+ });
+
+await createTenant.run(input, { actorId: "user-1" }); // 403 unless user-1 may TENANT:CREATE
+```
+
+Permissions come from module role grants (`defineRoles` in a module's `auth.ts`, merged at `$prepareInfra`); unknown resources or actions throw during preparation, and unknown, role-less, or ungranted users deny.
+
+## Notifications
+
+Mutations announce themselves with a single `ctx.notify()` call instead of hand-writing an audit entry plus a pubsub publish. The topic derives from the entity and action (`organization.created`-style, lowercase); the envelope auto-fills `id`, `timestamp`, `tenantId`, `actorId`, `workflowId`, and `status`, and `diffData` is computed from `prevData`/`newData` when omitted.
+
+```ts
+await ctx.notify({
+ action: "CREATED",
+ diffData: contractor, // optional; auto-diffed when omitted
+ entityId: contractor.id,
+ entityType: "CONTRACTOR",
+ newData: contractor,
+ prevData: null,
+ // auto-inserted: id, timestamp, tenantId, actorId, workflowId, status
+});
+
+## Reusable Steps
+
+Create `WorkflowStep` once, reuse across workflows. Steps handle input validation, retries, and result caching.
+
+```ts
+const fetchStep = WorkflowStep.name("fetch")
+ .input(z.object({ id: z.string() }))
+ .handler(async (input, ctx) => {
+  return ctx.db.select().from(table).limit(1);
+ });
+
+await ctx.step.run(fetchStep, { id: "123" }, { retries: 3 });
+```
+
+On retry, a completed step's cached `output` is returned without re-executing the handler.
+
+## Nested Workflows
+
+Any `Workflow` can run inline as a step of the current run via `ctx.runWorkflow(workflow, input)`. The child handler executes with the current run's context and is persisted as a step (no child run row); the entry workflow's auth is not re-checked. Pass `stepName` when calling the same workflow twice with different inputs — step output is cached by (run, step name).
+
+```ts
+const org = await ctx.runWorkflow(fetchOrganization, { id });
+const refreshed = await ctx.runWorkflow(fetchOrganization, { id }, { stepName: "fetch-updated" });
+```
+
+Prefer `ctx.runWorkflow()` over `ctx.step.run()` with inline closures when the logic is reusable or deserves its own name in the run history.
+
+## Inline Steps
+
+For one-off logic, pass a name and inline function:
+
+```ts
+const value = await ctx.step.run("compute", async () => expensiveCalculation(), { retries: 1 });
+```
+
+## Retries and Sleeping
+
+```ts
+await ctx.step.run("send-notification", async () => ctx.pubsub.publish("notify", data), {
+ retries: 3,
+});
+await ctx.step.sleep(5_000);
+```
+
+`retries` is per-step; the engine persists `attempt`, `status`, and `duration_ms` per step. Sleeping uses `node:timers/promises`.
+
+## Persisted State
+
+Workflows and steps are owned by `DatabaseUnit` and written via `WorkflowEngine`:
+
+```ts
+// tables owned by DatabaseUnit.getSchemas()
+workflowRuns; // { id, parent_id, workflow_name, step_name, status, attempt, tenant_id, input, output, error, started_at, completed_at, duration_ms }
+```
+
+Top-level runs have `parent_id IS NULL` and `step_name IS NULL`; steps are child rows with `parent_id` set and `workflow_name` mirroring the step name. `tenant_id` is NULL for control-plane (`$global`) actions.
+
+`WorkflowRunStatus = WorkflowStepStatus = "pending" | "running" | "completed" | "failed" | "skipped"`.
+
+## Handling Errors
+
+Failures serialize via `serializeError` (depth 5 `cause` chain) into `error` jsonb; the logger receives `attempts` and `stepName`. Validation failures throw `SchemaError` from `@standard-schema/utils` before the handler runs.

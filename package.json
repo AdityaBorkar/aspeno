@@ -1,0 +1,52 @@
+{
+	"name": "aspeno",
+	"workspaces": {
+		"catalog": {
+			"@aws-sdk/client-ses": "3.1184.0",
+			"@standard-schema/spec": "1.1.0",
+			"@standard-schema/utils": "0.3.0",
+			"@types/bun": "1.4.5",
+			"@types/web-push": "3.6.4",
+			"bun": "1.4.5",
+			"drizzle-kit": "1.0.0-rc.6",
+			"drizzle-orm": "1.0.0-rc.6",
+			"fflate": "0.8.3",
+			"typescript": "7.0.2",
+			"web-push": "4.0.0",
+			"zod": "4.6.7"
+		},
+		"packages": [
+			"./packages/*"
+		]
+	},
+	"type": "module",
+	"scripts": {
+		"build": "nx run-many -t build --no-tui",
+		"build:dev": "nx run-many -t build --no-tui",
+		"check:format": "bun fmt",
+		"check:lint": "oxlint --fix",
+		"check:types": "tsrs -b",
+		"clean": "bunx rimraf --glob \"**/{node_modules,.nx,.output,.source,.local,.tanstack,.cloudflare,.nitro,bun.lock}\"",
+		"update-deps": "taze -rw --maturity-period 3 && bun install",
+		"verify": "bun scripts/verify.ts"
+	},
+	"dependencies": {
+		"@nx/web": "24.1.0",
+		"@tailwindcss/language-server": "0.16.0",
+		"@types/bun": "1.4.5",
+		"@typescript/native": "npm:typescript@7.0.2",
+		"deepmerge": "4.3.1",
+		"fast-glob": "3.3.3",
+		"ignore": "7.0.17",
+		"jiti": "2.7.0",
+		"nx": "24.1.0",
+		"oxfmt": "0.81.0",
+		"oxlint": "1.96.0",
+		"tailwind-lint": "0.17.2",
+		"taze": "21.3.0",
+		"tiktoken": "1.0.22",
+		"tsrs": "7.1.0-beta.tsrs9",
+		"typescript": "npm:@typescript/typescript6@6.0.2",
+		"typescript-coverage-report": "2.1.2"
+	}
+}

@@ -1,0 +1,27 @@
+{
+	"icon": "IconStack",
+	"pages": [
+		"---Getting Started---",
+		"overview",
+		"features",
+		"usage",
+		"tenancy",
+		"workflows",
+		"unit",
+		"module",
+		"unit-vs-module",
+		"custom-module",
+		"---Units---",
+		"units/logs",
+		"units/database",
+		"units/kv-store",
+		"units/pubsub",
+		"units/storage",
+		"units/auth",
+		"units/audit",
+		"units/rpc"
+	],
+	"pagesIndex": "index",
+	"root": true,
+	"title": "Platform"
+}

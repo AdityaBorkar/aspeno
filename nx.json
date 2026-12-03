@@ -1,0 +1,16 @@
+{
+	"$schema": "./node_modules/nx/schemas/nx-schema.json",
+	"parallel": 50,
+	"targetDefaults": {
+		"build": {
+			"dependsOn": ["^build"],
+			"outputs": ["{projectRoot}/.output"],
+			"cache": true
+		},
+		"build:dev": {
+			"dependsOn": ["^build"],
+			"cache": true
+		}
+	},
+	"analytics": false
+}

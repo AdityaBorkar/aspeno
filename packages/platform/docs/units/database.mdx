@@ -1,0 +1,90 @@
+---
+title: Database
+description: PostgreSQL connection pool and Drizzle ORM integration with tenancy and provisioning support.
+icon: IconDatabase
+---
+
+The `DatabaseUnit` (`$name: "db"`) owns a control-plane built-in Postgres pool and Drizzle instance, plus lazily-created per-tenant pools.
+
+## Configuration
+
+```ts title="src/server/db/types.ts"
+type DatabaseConfig = {
+ database: string;
+ host: string;
+ password: string;
+ port: number;
+ ssl?: boolean;
+ user: string;
+ maxConnections?: number;
+};
+```
+
+```ts
+new DatabaseUnit(config.db);
+```
+
+`db` config is always the **control-plane** connection; per-tenant config derives from `TenantDatabaseConfig` (`controlDbName`, `connection`, `tenantDbPrefix`, `tenantDbDefaults`).
+
+## Features
+
+### Stable wrapper
+
+A `Proxy` that resolves per-request drizzle via `AsyncLocalStorage` — workflows keep `this.db = units.db.db` unchanged.
+
+```ts
+p.db.db; // stable wrapper — resolves per-request
+p.db.controlPlaneDb; // direct control-plane instance
+p.db.pool; // built-in Postgres Pool
+```
+
+### Schema push
+
+Merged module schemas are pushed to the control-plane DB; `getSchemas()` returns platform core schemas (`user`, `session`, `account`, `verification`, `logs`, `file_metadata`, `kv_store`, `audit_trail`, `workflow_runs`).
+
+```ts
+await p.db.$prepareInfra(controlPlaneSchemas, tenantSchemas);
+// $prepareInfra merges schemas from all ModuleInfra then pushes
+```
+
+No migrations — `pushSchema` only.
+
+`pushSchemasTo` ignores the `pgboss` schema (owned by `PubSubUnit`'s
+pg-boss, which manages its own tables) so unrelated queue tables never block
+the diff. When drizzle-kit still needs confirmation (a possible rename or
+potential data loss), the push prompts on the inherited terminal and retries
+with the answers as hints; without a TTY it fails with the list of changes so
+you can re-run in a terminal (e.g. `bun dev:prepare`).
+
+### Tenant pools
+
+Lazily create and cache a per-tenant built-in Postgres pool.
+
+```ts
+await p.db.getTenantDb("tenant_123");
+await p.db.pushSchemasToTenant("tenant_123", tenantSchemas);
+await p.db.seedTenantDb(dbConfig, async (db) => {
+ await db.insert(table).values(row);
+});
+```
+
+### Tenant provisioning
+
+Create the tenant DB and push schemas:
+
+```ts
+const result = await p.db.provisionTenant("tenant_123");
+// → { tenancyMode: "isolated", database, host, ... }
+```
+
+### Request context
+
+```ts
+import { getContext } from "@aspeno/platform/server";
+await p.run("$global", async () => {
+ const { db } = getContext(); // controlPlaneDb or tenant db
+});
+await p.run(tenantId, async () => {
+ const { db, tenantId } = getContext();
+});
+```

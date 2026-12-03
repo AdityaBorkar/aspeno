@@ -1,0 +1,50 @@
+---
+title: Events
+description: Domain events published by the Console Plane module.
+icon: IconBell
+---
+
+The Console Plane does not keep a static event catalog. Every mutating
+workflow announces itself through `ctx.notify()`, which derives the topic
+from the entity and action (`organization.created`-style, lowercase) and
+delivers one structured envelope plus one audit entry.
+
+## Envelope
+
+Every event carries the same auto-filled fields alongside the payload:
+
+| Field          | Source                                              |
+| -------------- | --------------------------------------------------- |
+| `id`           | Generated per notification                          |
+| `timestamp`    | ISO time of the notification                        |
+| `tenantId`     | Ambient tenant (`null` on the control plane)        |
+| `actorId`      | Acting user (`"system"` when actor-less)            |
+| `workflowId`   | Owning workflow run id                              |
+| `status`       | Entity status when the payload carries one          |
+| `action`       | `CREATED`, `UPDATED`, or `DELETED`                  |
+| `entityType`   | Upper-snake entity, e.g. `ORGANIZATION`             |
+| `entityId`     | Subject id                                          |
+| `prevData`     | State before the mutation (`null` on create)        |
+| `newData`      | State after the mutation (`null` on delete)         |
+| `diffData`     | Field diff (auto-computed unless supplied)          |
+
+## Topics
+
+| Topic                   | Trigger                                              |
+| ------------------------- | ---------------------------------------------------- |
+| `organization.created`    | `organizations.create`                               |
+| `organization.updated`    | `organizations.update`, logo attach/upload/remove, contractor add/remove |
+| `organization.deleted`    | `organizations.delete`                               |
+| `user.created`            | `users.create`                                       |
+| `user.updated`            | `users.update`                                       |
+| `user.deleted`            | `users.delete`                                       |
+| `contractor.created`      | `contractors.create`                                 |
+| `contractor.updated`      | `contractors.update`                                 |
+| `contractor.deleted`      | `contractors.delete`                                 |
+| `organization_member.created` | `organizations.members.add`                      |
+| `organization_member.updated` | `organizations.members.update`                   |
+| `organization_member.deleted` | `organizations.members.remove`                   |
+
+Reads (`get`, `list`, `get-by-slug`, `resolve-database`, logo URLs) publish
+nothing. The audit trail records the same entry under `action` equal to the
+topic with the matching `create`/`update`/`delete` CRUD verb.

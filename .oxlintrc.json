@@ -1,0 +1,83 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"categories": {
+		"correctness": "error",
+		"pedantic": "off",
+		"perf": "error",
+		"suspicious": "error",
+		"style": "warn"
+	},
+	"ignorePatterns": [".agents/**"],
+	"overrides": [
+		{
+			"files": ["**/$*.ts", "**/$*.tsx"],
+			"rules": { "unicorn/filename-case": "off" }
+		}
+	],
+	"env": {
+		"browser": true,
+		"es2022": true,
+		"node": true,
+		"vue": false
+	},
+	"options": {
+		"typeAware": true
+	},
+	"globals": {
+		"Bun": "readonly"
+	},
+	"plugins": [
+		"import",
+		"jsdoc",
+		"jsx-a11y",
+		"node",
+		"promise",
+		"react",
+		"react-perf",
+		"typescript",
+		"oxc",
+		"unicorn"
+	],
+	"rules": {
+		"eslint/func-style": "off",
+		"eslint/capitalized-comments": "off",
+		"eslint/max-statements": "off",
+		"eslint/no-continue": "off",
+		"eslint/no-magic-numbers": "off",
+		"eslint/no-nested-ternary": "off",
+		"eslint/no-ternary": "off",
+		"eslint/one-var": "off",
+		"eslint/sort-imports": "off",
+		"eslint/no-warning-comments": "error",
+		"eslint/no-useless-return": "error",
+		"eslint/no-duplicate-imports": "off",
+		"eslint/no-await-in-loop": "off",
+		"eslint/id-length": "off",
+		"eslint/max-params": "off",
+		"eslint/no-promise-executor-return": "error",
+		"promise/no-return-in-finally": "error",
+		"typescript/consistent-return": "off",
+		// "typescript/no-misused-promises": "error",
+		// "typescript/no-explicit-any": "warn",
+		"typescript/no-unsafe-type-assertion": "off",
+		"react/jsx-max-depth": "off",
+		"react/react-in-jsx-scope": "off",
+		"react/self-closing-comp": "error",
+		"react/button-has-type": "error",
+		"import/no-nodejs-modules": "off",
+		"import/no-named-export": "off",
+		"import/prefer-default-export": "off",
+		"import/no-namespace": "off",
+		"import/group-exports": "off",
+		"import/exports-last": "off",
+		"import/no-cycle": "error",
+		"unicorn/no-null": "off",
+		"unicorn/no-instanceof-builtins": "off",
+		"unicorn/prefer-export-from": "off",
+		"unicorn/no-empty-file": "off",
+		"unicorn/filename-case": "error",
+		"unicorn/max-nested-calls": "off",
+		"unicorn/no-nested-ternary": "off",
+		"unicorn/number-literal-case": "off"
+	}
+}

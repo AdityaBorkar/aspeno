@@ -1,0 +1,15 @@
+pre-commit:
+  jobs:
+    - name: format staged files
+      run: bun fmt --staged
+      stage_fixed: true
+    - name: lint staged scripts
+      run: bun check:lint -- {files}
+      glob:
+        - "*.{js,jsx,ts,tsx}"
+      stage_fixed: true
+
+commit-msg:
+  jobs:
+    - name: lint commit message
+      run: bun scripts/commitlint.ts --edit {1}

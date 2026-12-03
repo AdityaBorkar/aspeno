@@ -1,0 +1,44 @@
+---
+title: Access Control
+description: ACL resources and operations declared by the Console Plane module.
+icon: IconShield
+---
+
+The Console Plane declares its ACL via `defineAcl()` merged by the platform from `prepare()`. Roles are not defined here — the developer defines role grants separately against these resources; every workflow declares its requirement via `.auth({ action, resource })` and the engine denies actors without the grant.
+
+## Public (actor-less) reads
+
+`.auth()` is enforced only for runs with an actor. Actor-less runs — no
+session, e.g. the login page, organization picker, and middleware routing —
+bypass the check and run as the platform itself. `listBranding` and
+`resolveDatabase` rely on this: callable without a session, while actor runs
+still require `ORGANIZATION:READ`.
+
+## Resources & Operations
+
+```ts title="src/definitions/index.ts"
+import { defineAcl } from "@aspeno/platform/server";
+
+const acl = defineAcl({
+ CONTRACTOR: ["CREATE", "DELETE", "READ", "UPDATE"],
+ ORGANIZATION: ["CREATE", "DELETE", "READ", "UPDATE"],
+ STORAGE: ["CREATE", "READ"],
+ USER: ["CREATE", "DELETE", "READ", "UPDATE"],
+});
+```
+
+| Resource       | Operations                           |
+| -------------- | ------------------------------------ |
+| `CONTRACTOR`   | `CREATE`, `READ`, `UPDATE`, `DELETE` |
+| `USER`         | `CREATE`, `READ`, `UPDATE`, `DELETE` |
+| `ORGANIZATION` | `CREATE`, `READ`, `UPDATE`, `DELETE` |
+| `STORAGE`      | `CREATE`, `READ`                     |
+
+## Wiring
+
+```ts title="src/definitions/index.ts"
+export const defs: ModuleDefs = {
+ auth: { acl },
+ db: { control_plane_schemas, tenant_schemas },
+};
+```

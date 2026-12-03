@@ -1,0 +1,47 @@
+{
+	"name": "@aspeno/console",
+	"version": "0.1.0",
+	"files": [
+		"./docs",
+		"package.json",
+		"README.md",
+		"./.output"
+	],
+	"type": "module",
+	"imports": {
+		"#/*": "./src/*"
+	},
+	"exports": {
+		".": {
+			"default": "./.output/index.js",
+			"types": "./.output/index.d.ts"
+		}
+	},
+	"scripts": {
+		"build": "bun run ../../scripts/build.ts",
+		"check:format": "bun fmt",
+		"check:lint": "oxlint --fix",
+		"check:types": "tsrs --build"
+	},
+	"dependencies": {
+		"@aspeno/platform": "workspace:*",
+		"drizzle-orm": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@types/bun": "catalog:"
+	},
+	"build": {
+		"exports": {
+			".": {
+				"path": "./src/index.ts",
+				"target": "node"
+			}
+		},
+		"files": [
+			"./docs",
+			"package.json",
+			"README.md"
+		]
+	}
+}

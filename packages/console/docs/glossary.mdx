@@ -1,0 +1,19 @@
+---
+title: Glossary
+description: Canonical vocabulary used by the Console Plane module.
+icon: IconBook
+---
+
+One word per concept. The code follows these meanings everywhere; docs do too.
+
+| Term | Meaning | Code |
+| ---- | ------- | ---- |
+| Organization | A customer: a better-auth `organization` row plus its companion row | `organizations.*` workflows |
+| Companion | The `managed_organization` row holding lifecycle, plan, branding, and contractor link (shared `id` PK/FK, no bytes, no auth) | `organizationCompanion` |
+| Contractor | A contact profile (name, email, company, phone, notes). Never logs in; never an auth user | `contractors.*` workflows, `contractor` table |
+| Member | A user's membership in an organization (`admin` or `member` role) | `organizations.members.*`, `OrganizationMember*` |
+| User | A login: a better-auth `user` row | `users.*` workflows (not `members`) |
+| Tenant | Platform isolation unit: one database + one bucket per organization. Never a synonym for organization | `provisionTenant`, `tenant_schemas`, `"$global"` |
+| Status | Organization lifecycle: `onboarding`, `active`, `suspended`, `churned` | `ORGANIZATION_STATUS` |
+| Logo | The organization's Storage-backed image; the database keeps only the logical key | `logos/organization/<id>/<file>`, `organization.logo.*` |
+| Branding | Display data (logo, name, slug) plus the `branding` settings object (`primaryColor`) | `listBranding`, `OrganizationBrandingSettings` |

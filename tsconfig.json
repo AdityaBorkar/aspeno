@@ -1,0 +1,30 @@
+{
+	"compilerOptions": {
+		"allowImportingTsExtensions": true,
+		"allowJs": true,
+		"composite": true,
+		"declaration": true,
+		"declarationDir": "./.local/types/root",
+		"declarationMap": true,
+		"emitDeclarationOnly": true,
+		"jsx": "react-jsx",
+		"lib": ["ESNext"],
+		"module": "ESNext",
+		"moduleDetection": "force",
+		"moduleResolution": "bundler",
+		"noFallthroughCasesInSwitch": true,
+		"noImplicitOverride": true,
+		"noPropertyAccessFromIndexSignature": false,
+		"noUncheckedIndexedAccess": true,
+		"noUncheckedSideEffectImports": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": false,
+		"skipLibCheck": true,
+		"strict": true,
+		"target": "ESNext",
+		"types": ["bun", "@types/bun"],
+		"verbatimModuleSyntax": true
+	},
+	"exclude": ["**/node_modules", "**/.output", "**/.tanstack"],
+	"references": [{ "path": "./packages/console" }, { "path": "./packages/platform" }]
+}

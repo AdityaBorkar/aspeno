@@ -1,0 +1,17 @@
+{
+	"version": 1,
+	"skills": {
+		"caveman": {
+			"source": "JuliusBrussee/caveman",
+			"sourceType": "github",
+			"skillPath": "skills/caveman/SKILL.md",
+			"computedHash": "59e1fe0d3eeb4189ee5c467efde567672e5cacb41f157c477a6152ca907d44ea"
+		},
+		"writing-great-skills": {
+			"computedHash": "4deb21855fb4deeeb1b8217b041faff003fd0c915d24a22f636851c520bc9c5c",
+			"skillPath": "skills/productivity/writing-great-skills/SKILL.md",
+			"source": "mattpocock/skills",
+			"sourceType": "github"
+		}
+	}
+}

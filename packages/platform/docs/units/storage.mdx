@@ -1,0 +1,178 @@
+---
+title: Storage
+description: S3-compatible file storage with Postgres metadata tracking, archive, copy, and signed URLs.
+icon: IconServer
+---
+
+The `StorageUnit` (`$name: "storage"`) provides file operations via an S3 adapter, enriched with Postgres `file_metadata` tracking via `FileMetadataService`.
+
+## Configuration
+
+```ts title="src/server/storage/types.ts"
+interface StorageConfig {
+	bucket: string;
+	prefix?: string;
+	/** Base name for per-tenant buckets; defaults to `bucket`. */
+	tenantBucketPrefix?: string;
+	provider: StorageProvider;
+}
+interface StorageProvider {
+	type: "s3";
+	endpoint: string;
+	region: string;
+	credentials: { accessKeyId: string; secretAccessKey: string };
+	forcePathStyle: boolean;
+}
+```
+
+```ts
+const storageConfig: StorageConfig = {
+	bucket: "recruiter",
+	prefix: "uploads",
+	tenantBucketPrefix: "recruiter",
+	provider: {
+		type: "s3",
+		endpoint: "http://localhost:8333",
+		region: "us-east-1",
+		credentials: { accessKeyId: "...", secretAccessKey: "..." },
+		forcePathStyle: true,
+	},
+};
+```
+
+One bucket per tenant mirrors isolated Postgres databases: `$global`
+uses `bucket`, every other tenant uses
+`<tenantBucketPrefix>-<sanitizedTenantId>`. Use
+`storage.resolveBucketName(tenantId)` and
+`storage.provisionTenantBucket(tenantId)` — the single source of truth
+for bucket naming and creation.
+
+## Features
+
+### Upload & download
+
+```ts
+const file = await platform.storage.upload({
+	key: "documents/report.pdf",
+	body: buffer,
+	contentType: "application/pdf",
+	metadata: { uploadedBy: userId },
+});
+// file = { key, etag, size, contentType, lastModified, metadata }
+const buffer = await platform.storage.get("documents/report.pdf");
+const metadata = await platform.storage.getMetadata("documents/report.pdf");
+```
+
+```ts title="src/server/storage/types.ts"
+interface FileUploadInput {
+	key: string;
+	body: Buffer | ReadableStream | string;
+	contentType?: string;
+	cacheControl?: string;
+	metadata?: Record<string, string>;
+}
+interface FileObject {
+	key: string;
+	etag: string;
+	size: number;
+	contentType?: string;
+	lastModified: Date;
+	metadata?: Record<string, string>;
+}
+```
+
+### Signed URLs
+
+```ts
+const downloadUrl = await platform.storage.getSignedGetUrl("documents/report.pdf", {
+	expiresIn: 3600,
+	responseContentDisposition: 'attachment; filename="report.pdf"',
+});
+const uploadUrl = await platform.storage.getSignedPutUrl("uploads/user-avatar.jpg", {
+	expiresIn: 1800,
+	contentType: "image/jpeg",
+});
+```
+
+```ts title="src/server/storage/types.ts"
+interface SignedUrlOptions {
+	expiresIn?: number;
+	responseContentDisposition?: string;
+	responseContentType?: string;
+}
+interface SignedPutUrlOptions {
+	expiresIn?: number;
+	contentType?: string;
+	cacheControl?: string;
+}
+```
+
+### Archive / Copy / Move
+
+```ts
+await platform.storage.archive("documents/report.pdf"); // → archive/<key>
+await platform.storage.archive("documents/report.pdf", "archive/2024/report.pdf");
+await platform.storage.copy("source.pdf", "backup/source.pdf");
+await platform.storage.move("temp/upload.pdf", "documents/final.pdf");
+```
+
+### Listing
+
+```ts
+const { files, nextContinuationToken } = await platform.storage.list("documents/", { maxKeys: 50 });
+if (nextContinuationToken) {
+	await platform.storage.list("documents/", {
+		continuationToken: nextContinuationToken,
+		maxKeys: 50,
+	});
+}
+```
+
+### Metadata table
+
+All operations update `file_metadata`:
+
+| Column                      | Type            | Description         |
+| --------------------------- | --------------- | ------------------- |
+| `id`                        | `text (PK)`     | UUID                |
+| `key`                       | `text (unique)` | S3 key              |
+| `bucket`                    | `text`          | Bucket              |
+| `content_type`              | `text`          | MIME                |
+| `size`                      | `bigint`        | Bytes               |
+| `etag`                      | `text`          | S3 ETag             |
+| `metadata`                  | `jsonb`         | Custom metadata     |
+| `archived`                  | `boolean`       | Archived flag       |
+| `archived_key`              | `text`          | Archive location    |
+| `tenant_id`                 | `text`          | default `"default"` |
+| `created_at` / `updated_at` | `timestamptz`   | Timestamps          |
+
+### Key prefixing
+
+All public methods take and return **logical keys** — caller-owned paths
+that never contain the config `prefix` or tenant. The unit maps them to
+physical S3 keys as `<prefix>/<logical>` (`prefix/` omitted when unset)
+inside the caller tenant's bucket, and `file_metadata.key` stores the
+logical key.
+
+```ts
+// config { bucket: "recruiter", prefix: "uploads" }, context { tenantId: "tenant_123" }
+// bucket "recruiter-tenant-123", S3 key "uploads/documents/report.pdf"
+// list("documents") → [{ key: "documents/report.pdf", ... }]
+// list() → all logical keys in "recruiter-tenant-123" (never another bucket)
+```
+
+Callers must never embed the tenant or prefix themselves. DMS follows
+this rule: `dms/<fileId>/v1/name.pdf` is the logical key, so the S3 key
+becomes `uploads/dms/<fileId>/v1/name.pdf` inside the tenant's bucket.
+
+### Providers
+
+Any S3-compatible backend works via `endpoint` + `region` +
+`forcePathStyle`. SeaweedFS / RustFS / MinIO use a real region with
+`forcePathStyle: true`. Cloudflare R2 uses `region: "auto"`,
+`forcePathStyle: false`, and the account endpoint
+(`https://<account>.r2.cloudflarestorage.com`). `CopySource` values are
+URL-encoded per segment, so keys with spaces or unicode round-trip on
+strict backends.
+
+Receives `{ db: DatabaseUnit }` via injection.

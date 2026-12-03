@@ -1,4 +1,4 @@
-import type { JsonValue } from "@aspen-os/platform/server";
+import type { JsonValue } from "@aspeno/platform/server";
 import { z } from "zod";
 
 import { Workflow } from "#/definitions/workflow";

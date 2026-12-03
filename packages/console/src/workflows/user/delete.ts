@@ -1,4 +1,4 @@
-import { members } from "@aspen-os/platform/server/db-schemas";
+import { members } from "@aspeno/platform/server/db-schemas";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 

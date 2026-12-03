@@ -26,5 +26,6 @@
 		"verbatimModuleSyntax": true
 	},
 	"exclude": ["**/node_modules", "**/.output", "**/.tanstack"],
+	"files": [],
 	"references": [{ "path": "./packages/console" }, { "path": "./packages/platform" }]
 }

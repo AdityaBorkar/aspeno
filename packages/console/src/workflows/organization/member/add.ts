@@ -1,4 +1,4 @@
-import { members } from "@aspen-os/platform/server/db-schemas";
+import { members } from "@aspeno/platform/server/db-schemas";
 
 import { Workflow } from "#/definitions/workflow";
 import { AddOrganizationMemberSchema } from "#/schemas/organization-member";

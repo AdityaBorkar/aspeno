@@ -1,5 +1,5 @@
-import type { JsonValue } from "@aspen-os/platform/server";
-import { organizations } from "@aspen-os/platform/server/db-schemas";
+import type { JsonValue } from "@aspeno/platform/server";
+import { organizations } from "@aspeno/platform/server/db-schemas";
 import { index, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { organizationStatusEnum } from "#/definitions/db/enums";

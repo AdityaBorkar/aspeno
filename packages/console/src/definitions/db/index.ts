@@ -1,4 +1,4 @@
-import { organizations, users } from "@aspen-os/platform/server/db-schemas";
+import { organizations, users } from "@aspeno/platform/server/db-schemas";
 
 import { contractor } from "#/definitions/db/contractor";
 import { organizationStatusEnum } from "#/definitions/db/enums";

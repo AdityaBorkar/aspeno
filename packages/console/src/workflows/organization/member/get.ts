@@ -1,4 +1,4 @@
-import { members, users } from "@aspen-os/platform/server/db-schemas";
+import { members, users } from "@aspeno/platform/server/db-schemas";
 import { and, eq } from "drizzle-orm";
 
 import { Workflow } from "#/definitions/workflow";

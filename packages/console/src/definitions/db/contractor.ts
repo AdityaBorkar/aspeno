@@ -1,4 +1,4 @@
-import { uuidv7 } from "@aspen-os/platform/server";
+import { uuidv7 } from "@aspeno/platform/server";
 import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 /**

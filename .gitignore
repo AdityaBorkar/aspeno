@@ -2,10 +2,6 @@
 .generated
 .local
 .nitro
-.nx/cache
-.nx/migrate-runs
-.nx/polygraph
-.nx/workspace-data
 .output
 .source
 .tanstack

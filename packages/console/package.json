@@ -17,9 +17,7 @@
   "scripts": {
     "build": "bun run ../../scripts/build.ts",
     "build:dev": "bun run ../../scripts/build.ts --dev",
-    "check:format": "bun fmt",
-    "check:lint": "oxlint --fix",
-    "check:types": "tsrs --build"
+    "publish": "bun run build && bun publish"
   },
   "dependencies": {
     "@aspeno/platform": "workspace:*",

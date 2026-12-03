@@ -25,7 +25,11 @@
 		"types": ["bun", "@types/bun"],
 		"verbatimModuleSyntax": true
 	},
-	"exclude": ["**/node_modules", "**/.output", "**/.tanstack"],
+	"exclude": ["**/node_modules", "**/.output"],
 	"files": [],
-	"references": [{ "path": "./packages/console" }, { "path": "./packages/platform" }]
+	"references": [
+		{ "path": "./packages/console" },
+		{ "path": "./packages/platform" },
+		{ "path": "./scripts" }
+	]
 }

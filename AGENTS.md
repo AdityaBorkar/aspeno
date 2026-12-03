@@ -6,7 +6,7 @@ Bun-only monorepo (`bun install`, `bun run`, `bunx`). `bunfig.toml` sets `instal
 
 - Full check: `bun run verify` (runs `check:format` + `check:lint` + `check:types` + `build` in parallel, see `scripts/verify.ts`).
 - Per package, from `packages/<name>/`: `bun run build`, `bun run check:types` (`tsrs --build`), `bun run check:lint` (`oxlint --fix`), `bun run check:format` (`bun fmt`).
-- Root equivalents: `bun run build` (`nx run-many -t build`), `bun run check:types` (`tsrs -b`), `bun run check:lint`, `bun run check:format`.
+- Root equivalents: `bun run build` (platform first, then the rest), `bun run check:types` (`tsrs -b`), `bun run check:lint`, `bun run check:format`.
 - No test files exist in-repo yet; when present use `bun test`.
 - Commits must pass `bun scripts/commitlint.ts --edit <file>` (lefthook `commit-msg`): type in `chore docs feat fix refactor release revert test`, header ≤100 chars, lower-case subject, no trailing `.`.
 

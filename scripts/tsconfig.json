@@ -1,0 +1,7 @@
+{
+	"compilerOptions": {
+		"declarationDir": "../.local/types/scripts"
+	},
+	"extends": "../tsconfig.json",
+	"include": ["**/*.ts"]
+}

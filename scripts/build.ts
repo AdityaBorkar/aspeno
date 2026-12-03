@@ -57,6 +57,39 @@ const TSCONFIG_BUILD = {
 const relToSrc = (srcPath: string) => srcPath.replace(/^\.\/src\//, "");
 const subdirFor = (srcPath: string) => dirname(relToSrc(srcPath));
 
+const TSCONFIG_INCLUDE = ["src/**/*.ts", "src/**/*.tsx"];
+
+/**
+ * Ensure the package tsconfig includes src files. Package tsconfigs extend the
+ * solution-style root (which sets `files: []`), so without an explicit
+ * `include` both `tsrs --build` and oxlint's type-aware rules see zero files
+ * and every `#/`-aliased type resolves as `any`. Idempotent: only writes when
+ * the include is missing. Skips the workspace root (no `extends`).
+ */
+async function ensureTsconfigInclude(): Promise<void> {
+	const tsconfigPath = join(ROOT, "tsconfig.json");
+	const raw = await readFile(tsconfigPath, "utf8").catch(() => null);
+	if (raw === null) {
+		return;
+	}
+	const parsed: { extends?: unknown; include?: unknown } | null = (() => {
+		try {
+			return JSON.parse(raw);
+		} catch {
+			return null;
+		}
+	})();
+	if (!parsed || typeof parsed.extends !== "string") {
+		return;
+	}
+	const include = Array.isArray(parsed.include) ? parsed.include : [];
+	if (TSCONFIG_INCLUDE.every((entry) => include.includes(entry))) {
+		return;
+	}
+	const merged = [...include, ...TSCONFIG_INCLUDE.filter((entry) => !include.includes(entry))];
+	await writeFile(tsconfigPath, `${JSON.stringify({ ...parsed, include: merged }, null, "\t")}\n`);
+}
+
 /**
  * Resolve the emitted declaration entry for a module specifier like
  * `#/server/workflows` (resolvable via `<root>/src/<rest>` in source) inside the
@@ -237,6 +270,7 @@ async function parsePackageJson() {
 }
 
 async function main() {
+	await ensureTsconfigInclude();
 	const { pkg, entries, revisedPkg } = await parsePackageJson();
 
 	// Dev mode points exports/bin at ./src/*.ts so Bun runs TS directly.

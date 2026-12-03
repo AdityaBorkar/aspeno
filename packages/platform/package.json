@@ -2,31 +2,22 @@
   "name": "@aspeno/platform",
   "version": "0.1.0",
   "bin": {
-    "aspen": "./.output/cli/index.js"
+    "aspen": "./src/cli/index.ts"
   },
   "files": [
     "./docs",
     "package.json",
     "README.md",
-    "./.output"
+    "./src"
   ],
   "type": "module",
   "imports": {
     "#/*": "./src/*"
   },
   "exports": {
-    "./client": {
-      "default": "./.output/client/index.js",
-      "types": "./.output/client/index.d.ts"
-    },
-    "./server": {
-      "default": "./.output/server/index.js",
-      "types": "./.output/server/index.d.ts"
-    },
-    "./server/db-schemas": {
-      "default": "./.output/server/db/schema/index.js",
-      "types": "./.output/server/db/schema/index.d.ts"
-    }
+    "./client": "./src/client/index.ts",
+    "./server": "./src/server/index.ts",
+    "./server/db-schemas": "./src/server/db/schema/index.ts"
   },
   "publishConfig": {
     "access": "public",
@@ -35,9 +26,6 @@
   "scripts": {
     "build": "bun run ../../scripts/build.ts",
     "build:dev": "bun run ../../scripts/build.ts --dev",
-    "check:format": "bun fmt",
-    "check:lint": "oxlint --fix",
-    "check:types": "tsrs --build",
     "gen:auth-schema": "bunx auth generate --config ./src/server/auth/~config.ts --output ./src/server/db/schema/auth.gen.ts",
     "publish": "bun run build && bun publish"
   },

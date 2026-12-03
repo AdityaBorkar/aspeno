@@ -8,8 +8,8 @@
 			"cache": true
 		},
 		"build:dev": {
-			"dependsOn": ["^build"],
-			"cache": true
+			"dependsOn": ["^build:dev"],
+			"cache": false
 		}
 	},
 	"analytics": false

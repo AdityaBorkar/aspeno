@@ -22,7 +22,7 @@
 	"type": "module",
 	"scripts": {
 		"build": "nx run-many -t build --no-tui",
-		"build:dev": "nx run-many -t build --no-tui",
+		"build:dev": "nx run-many -t build:dev --no-tui",
 		"check:format": "bun fmt",
 		"check:lint": "oxlint --fix",
 		"check:types": "tsrs -b",
@@ -35,7 +35,6 @@
 		"@tailwindcss/language-server": "0.16.0",
 		"@types/bun": "1.4.5",
 		"@typescript/native": "npm:typescript@7.0.2",
-		"deepmerge": "4.3.1",
 		"fast-glob": "3.3.3",
 		"ignore": "7.0.17",
 		"jiti": "2.7.0",

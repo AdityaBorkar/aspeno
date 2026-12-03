@@ -4,7 +4,7 @@ const tasks = [
 	{ cmd: ["bun", "run", "check:format"], name: "check:format" },
 	{ cmd: ["bun", "run", "check:lint"], name: "check:lint" },
 	{ cmd: ["bun", "run", "check:types"], name: "check:types" },
-	{ cmd: ["bun", "run", "build"], name: "build" },
+	{ cmd: ["bun", "run", "build:dev"], name: "build:dev" },
 ] as const;
 
 console.log(`Running ${tasks.length} tasks in parallel...`);

@@ -4,8 +4,6 @@ import { $, build, file } from "bun";
 import { access, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 
-import deepmerge from "deepmerge";
-
 interface Entry {
 	bin: boolean;
 	name: string;
@@ -241,15 +239,20 @@ async function parsePackageJson() {
 async function main() {
 	const { pkg, entries, revisedPkg } = await parsePackageJson();
 
+	// Dev mode points exports/bin at ./src/*.ts so Bun runs TS directly.
+	// It only rewrites package.json and never touches .output, preserving
+	// any existing production artifacts.
+	if ($dev) {
+		const packageJson = { ...pkg, ...revisedPkg };
+		await file(join(ROOT, "package.json")).write(`${JSON.stringify(packageJson, null, 2)}\n`);
+		return;
+	}
+
 	await rm(join(ROOT, OUTPUT_DIRNAME), { force: true, recursive: true });
 	await mkdir(join(ROOT, OUTPUT_DIRNAME), { recursive: true });
 
-	const packageJson = deepmerge(pkg, revisedPkg, { arrayMerge: (_destination, source) => source });
+	const packageJson = { ...pkg, ...revisedPkg };
 	await file(join(ROOT, "package.json")).write(`${JSON.stringify(packageJson, null, 2)}\n`);
-
-	if ($dev) {
-		return;
-	}
 
 	// Regenerate `.output/*.d.ts` without bundling JS. Used when native
 	// dependencies (e.g. duckdb bindings) cannot be bundled in this environment

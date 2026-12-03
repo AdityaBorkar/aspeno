@@ -1,27 +1,21 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
-	"ignore": ["**/.output/**", "**/.local/**"],
 	"workspaces": {
 		".": {
 			"entry": ["scripts/*.ts"],
-			"project": ["scripts/**/*.ts"],
-			"ignoreBinaries": ["tailwind-lint"]
+			"project": ["scripts/**/*.ts"]
 		},
 		"packages/*": {
-			"entry": ["src/index.ts"],
 			"project": ["src/**/*.{ts,tsx}"]
 		},
 		"packages/platform": {
-			"entry": [
-				"src/client/index.ts",
-				"src/server/index.ts",
-				"src/server/db/schema/index.ts",
-				"src/server/comms/pubsub.ts",
-				"src/server/auth/~config.ts",
-				"src/cli/index.ts"
-			],
+			"entry": ["src/server/auth/~config.ts"],
 			"project": ["src/**/*.{ts,tsx}"],
-			"ignore": ["src/server/db/schema/auth.gen.ts"]
+			"ignore": [
+				"src/server/comms/**",
+				"src/client/logs/logger.ts",
+				"src/server/rpc/middlewares/**"
+			]
 		}
 	}
 }

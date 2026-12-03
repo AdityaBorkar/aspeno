@@ -341,7 +341,7 @@ async function main() {
 	const tsconfigPath = join(ROOT, "tsconfig.build.json");
 	try {
 		await file(tsconfigPath).write(`${JSON.stringify(TSCONFIG_BUILD, null, 2)}\n`);
-		await $`bun tsc -p ${tsconfigPath}`.cwd(ROOT);
+		await $`bun tsrs -p ${tsconfigPath}`.cwd(ROOT);
 	} finally {
 		await rm(tsconfigPath, { force: true });
 	}
